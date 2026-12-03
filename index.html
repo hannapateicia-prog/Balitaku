@@ -1,0 +1,2450 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Balitaku — Posyandu Digital Terpadu</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Plus Jakarta Sans -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Plus Jakarta Sans', 'sans-serif'] },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            200: '#c7d2fe',
+                            400: '#818cf8',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            800: '#3730a3',
+                            900: '#312e81'
+                        },
+                        coral: {
+                            50: '#fff1f2',
+                            100: '#ffe4e6',
+                            200: '#fecdd3',
+                            400: '#fb7185',
+                            500: '#f43f5e',
+                            600: '#e11d48'
+                        },
+                        ocean: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1'
+                        },
+                        violetx: {
+                            50: '#f5f3ff',
+                            100: '#ede9fe',
+                            600: '#7c3aed',
+                            700: '#6d28d9'
+                        },
+                        surface: '#f6f7fc',
+                        borderline: '#e8eaf6'
+                    },
+                    boxShadow: {
+                        'soft': '0 4px 24px -4px rgba(79, 70, 229, 0.07), 0 2px 6px -1px rgba(49, 46, 129, 0.04)',
+                        'card': '0 10px 30px -10px rgba(49, 46, 129, 0.09), 0 1px 3px rgba(49, 46, 129, 0.04)',
+                        'float': '0 16px 40px -8px rgba(79, 70, 229, 0.28)'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f6f7fc;
+            color: #1e1b4b;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #c7d2fe; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #818cf8; }
+
+        /* Efek sobekan tiket antrean */
+        .ticket-divider {
+            background-image: radial-gradient(circle at 0 50%, #f6f7fc 10px, transparent 10.5px),
+                              radial-gradient(circle at 100% 50%, #f6f7fc 10px, transparent 10.5px);
+        }
+
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-page {
+            animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white !important; }
+            #main-wrapper { margin-left: 0 !important; padding-bottom: 0 !important; }
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-brand-100 selection:text-brand-900 min-h-screen flex flex-col">
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[120] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- ==================== CUSTOM CONFIRM MODAL ==================== -->
+    <div id="confirm-modal" class="fixed inset-0 z-[110] hidden items-center justify-center bg-brand-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-[24px] shadow-2xl max-w-sm w-full p-6 border border-borderline">
+            <div class="flex items-center gap-3.5 mb-3">
+                <div class="w-11 h-11 rounded-2xl bg-coral-50 text-coral-500 flex items-center justify-center shrink-0">
+                    <i data-lucide="alert-circle" class="w-5 h-5"></i>
+                </div>
+                <h3 id="confirm-title" class="text-base font-extrabold text-brand-900">Konfirmasi</h3>
+            </div>
+            <p id="confirm-message" class="text-xs text-slate-500 mb-6 leading-relaxed">Lanjutkan tindakan ini?</p>
+            <div class="flex justify-end gap-2.5">
+                <button id="confirm-cancel-btn" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Batal</button>
+                <button id="confirm-ok-btn" class="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-brand-600 hover:bg-brand-700 shadow-sm transition">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== GENERIC APP MODAL (FORM & VIDEO) ==================== -->
+    <div id="app-modal" class="fixed inset-0 z-[100] hidden items-center justify-center bg-brand-900/55 backdrop-blur-sm p-4">
+        <div id="app-modal-box" class="bg-white rounded-[26px] shadow-2xl max-w-lg w-full overflow-hidden flex flex-col max-h-[90vh] border border-borderline">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-borderline bg-surface/80 shrink-0">
+                <h3 id="modal-title" class="text-base font-extrabold text-brand-900 truncate pr-4">Judul Modal</h3>
+                <button onclick="closeModal()" class="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-brand-700 hover:bg-brand-50 transition shrink-0">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div id="modal-body" class="p-6 overflow-y-auto"></div>
+        </div>
+    </div>
+
+    <!-- ==================== HALAMAN AUTENTIKASI (MASUK / DAFTAR AKUN) ==================== -->
+    <div id="auth-view" class="min-h-screen flex flex-col lg:flex-row bg-surface flex-1">
+        <!-- Kolom Kiri: Hero Visual Bergambar -->
+        <div class="lg:w-[46%] bg-gradient-to-br from-brand-900 via-brand-700 to-brand-600 text-white p-6 sm:p-10 lg:p-12 flex flex-col justify-between relative overflow-hidden">
+            <!-- Foto Latar Transparan -->
+            <img src="https://images.unsplash.com/photo-1555252333-9f8e92e65df9?auto=format&fit=crop&w=1200&q=80"
+                 onerror="this.onerror=null;this.src='https://placehold.co/1200x900/3730a3/ffffff?text=Balitaku+Posyandu+Digital';"
+                 alt="Ibu dan Balita Sehat"
+                 class="absolute inset-0 w-full h-full object-cover opacity-20 mix-blend-luminosity pointer-events-none">
+            <div class="absolute inset-0 bg-gradient-to-t from-brand-900/95 via-brand-800/75 to-brand-900/60 pointer-events-none"></div>
+
+            <div class="relative z-10">
+                <!-- Logo Brand -->
+                <div class="flex items-center justify-between mb-6 lg:mb-8">
+                    <div class="flex items-center gap-3">
+                        <div id="auth-logo-slot" class="bg-white/15 backdrop-blur-md p-2 rounded-2xl border border-white/25 shadow-lg"></div>
+                        <div>
+                            <h1 class="text-2xl font-extrabold tracking-tight leading-none">Balita<span class="text-coral-400">ku</span></h1>
+                            <p class="text-xs text-brand-100 font-medium mt-1">Posyandu Digital Terpadu</p>
+                        </div>
+                    </div>
+                    <button onclick="resetDemoData()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-bold text-brand-100 transition inline-flex items-center gap-1.5" title="Kembalikan data awal">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset Data
+                    </button>
+                </div>
+
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 text-[11px] font-semibold text-brand-50 mb-4">
+                    <span class="w-2 h-2 rounded-full bg-coral-400 animate-pulse"></span>
+                    Layanan Ibu & Anak Terintegrasi 4 Peran
+                </div>
+
+                <h2 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold leading-tight tracking-tight mb-3">
+                    Pantau Tumbuh Kembang Anak & Ibu Hamil Lebih Cerdas.
+                </h2>
+                <p class="text-brand-100/90 text-xs sm:text-sm leading-relaxed max-w-md">
+                    Grafik pertumbuhan real-time, pengingat jadwal kunjungan, antrean online, edukasi resmi bergambar & video, serta ulasan transparan Posyandu.
+                </p>
+            </div>
+
+            <!-- Kartu Fitur Ringkas (Tampil di Desktop/Tablet) -->
+            <div class="relative z-10 hidden sm:grid grid-cols-2 gap-3.5 mt-8">
+                <div class="bg-white/12 backdrop-blur-md p-4 rounded-2xl border border-white/15">
+                    <div class="w-9 h-9 rounded-xl bg-coral-400/25 text-coral-200 flex items-center justify-center mb-2">
+                        <i data-lucide="trending-up" class="w-4 h-4"></i>
+                    </div>
+                    <div class="font-bold text-sm">Grafik Real-Time</div>
+                    <div class="text-[11px] text-brand-100/80 mt-0.5">Otomatis update saat checkup</div>
+                </div>
+                <div class="bg-white/12 backdrop-blur-md p-4 rounded-2xl border border-white/15">
+                    <div class="w-9 h-9 rounded-xl bg-ocean-500/30 text-ocean-100 flex items-center justify-center mb-2">
+                        <i data-lucide="message-square-heart" class="w-4 h-4"></i>
+                    </div>
+                    <div class="font-bold text-sm">Ulasan Publik</div>
+                    <div class="text-[11px] text-brand-100/80 mt-0.5">Transparansi layanan Posyandu</div>
+                </div>
+                <div class="bg-white/12 backdrop-blur-md p-4 rounded-2xl border border-white/15">
+                    <div class="w-9 h-9 rounded-xl bg-violetx-600/40 text-violetx-100 flex items-center justify-center mb-2">
+                        <i data-lucide="play-circle" class="w-4 h-4"></i>
+                    </div>
+                    <div class="font-bold text-sm">Artikel & Video</div>
+                    <div class="text-[11px] text-brand-100/80 mt-0.5">Sumber resmi Kemenkes & IDAI</div>
+                </div>
+                <div class="bg-white/12 backdrop-blur-md p-4 rounded-2xl border border-white/15">
+                    <div class="w-9 h-9 rounded-xl bg-amber-400/25 text-amber-200 flex items-center justify-center mb-2">
+                        <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    </div>
+                    <div class="font-bold text-sm">Mode Kader Aman</div>
+                    <div class="text-[11px] text-brand-100/80 mt-0.5">Data inti pasien terlindungi</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Kolom Kanan: Form Masuk & Daftar Akun -->
+        <div class="lg:w-[54%] p-5 sm:p-8 lg:p-12 flex items-center justify-center">
+            <div class="w-full max-w-lg bg-white rounded-[28px] shadow-card border border-borderline p-6 sm:p-8">
+                <div class="text-center mb-5">
+                    <h3 class="text-xl font-extrabold text-brand-900 tracking-tight">Akses Akun Balitaku</h3>
+                    <p class="text-xs text-slate-500 mt-1">Pilih peran Anda terlebih dahulu untuk Masuk atau Daftar Akun</p>
+                </div>
+
+                <!-- Tab Bahasa Indonesia: Masuk / Daftar Akun -->
+                <div class="flex bg-surface p-1 rounded-2xl border border-borderline mb-5">
+                    <button type="button" onclick="setAuthTab('signin')" id="tab-signin" class="flex-1 py-2.5 text-xs font-extrabold rounded-xl bg-brand-600 text-white shadow-sm transition">
+                        Masuk
+                    </button>
+                    <button type="button" onclick="setAuthTab('signup')" id="tab-signup" class="flex-1 py-2.5 text-xs font-extrabold rounded-xl text-slate-500 hover:text-brand-700 transition">
+                        Daftar Akun
+                    </button>
+                </div>
+
+                <!-- Pemilih 4 Peran -->
+                <div class="mb-5">
+                    <label class="block text-[11px] font-extrabold text-slate-500 uppercase tracking-wider mb-2">Pilih Peran</label>
+                    <div id="auth-role-selector" class="grid grid-cols-2 gap-2.5"></div>
+                </div>
+
+                <!-- Form Dinamis Sesuai Peran -->
+                <div id="auth-dynamic-form-wrap"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MAIN APP SHELL ==================== -->
+    <div id="app-shell" class="hidden min-h-screen flex flex-col bg-surface">
+
+        <!-- Banner Keamanan Kader -->
+        <div id="kader-top-banner" class="hidden no-print bg-gradient-to-r from-amber-600 to-coral-500 text-white px-4 py-2.5 text-xs font-semibold flex items-center justify-between gap-2 sticky top-0 z-50 shadow-sm">
+            <div class="flex items-center gap-2">
+                <i data-lucide="shield-alert" class="w-4 h-4 shrink-0"></i>
+                <span>Mode Komputer Admin — Akses Terbatas Kader (NIK, Alamat & No. HP Pasien Disembunyikan)</span>
+            </div>
+            <button onclick="endKaderSession()" class="px-3 py-1 rounded-lg bg-white text-coral-600 font-extrabold text-[11px] hover:bg-coral-50 transition shrink-0 shadow-sm">
+                Keluar Sesi Kader
+            </button>
+        </div>
+
+        <div class="flex flex-1 relative">
+            <!-- Sidebar Desktop (Tampil di layar lg ke atas) -->
+            <aside id="desktop-sidebar" class="no-print hidden lg:flex lg:flex-col bg-white border-r border-borderline fixed top-0 bottom-0 left-0 z-30 shadow-soft" style="width: 268px;">
+                <div class="p-5 border-b border-borderline flex items-center gap-3">
+                    <div id="sidebar-logo-slot" class="shrink-0"></div>
+                    <div>
+                        <div class="font-extrabold text-brand-900 text-lg tracking-tight leading-none">Balita<span class="text-coral-500">ku</span></div>
+                        <div id="sidebar-role-badge" class="text-[11px] font-bold text-brand-600 mt-1">Orang Tua</div>
+                    </div>
+                </div>
+
+                <nav id="sidebar-nav" class="flex-1 p-3.5 space-y-1.5 overflow-y-auto"></nav>
+
+                <!-- Pintasan Admin ke Mode Kader -->
+                <div id="sidebar-kader-shortcut" class="hidden px-3.5 pb-3">
+                    <button onclick="activateKaderMode()" class="w-full p-3 rounded-2xl bg-gradient-to-r from-amber-500 to-coral-500 hover:from-amber-600 hover:to-coral-600 text-white text-xs font-extrabold shadow-md transition flex items-center justify-center gap-2">
+                        <i data-lucide="monitor-check" class="w-4 h-4"></i>
+                        <span>Mode Komputer Admin (Kader)</span>
+                    </button>
+                </div>
+
+                <div class="p-4 border-t border-borderline bg-surface/60">
+                    <div class="flex items-center gap-3 mb-3">
+                        <div id="sidebar-avatar" class="w-10 h-10 rounded-2xl bg-gradient-to-br from-brand-600 to-coral-500 text-white font-extrabold flex items-center justify-center text-sm shrink-0 shadow-sm">U</div>
+                        <div class="min-w-0">
+                            <div id="sidebar-user-name" class="text-xs font-extrabold text-brand-900 truncate">User</div>
+                            <div id="sidebar-user-sub" class="text-[11px] text-slate-500 truncate">email</div>
+                        </div>
+                    </div>
+                    <button onclick="logout()" class="w-full py-2.5 rounded-xl text-xs font-bold text-coral-600 bg-coral-50 hover:bg-coral-100 transition flex items-center justify-center gap-2">
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Keluar Akun
+                    </button>
+                </div>
+            </aside>
+
+            <!-- Area Konten Utama -->
+            <div id="main-wrapper" class="flex-1 flex flex-col lg:ml-[268px] min-w-0 pb-24 lg:pb-8">
+                <!-- Header Mobile (Tampil di layar < lg) -->
+                <header id="mobile-topbar" class="no-print lg:hidden bg-white/95 backdrop-blur-md border-b border-borderline px-4 py-3 flex items-center justify-between sticky top-0 z-30">
+                    <div class="flex items-center gap-2.5">
+                        <div id="mobile-logo-slot" class="shrink-0"></div>
+                        <div>
+                            <div class="font-extrabold text-brand-900 text-sm tracking-tight leading-none">Balita<span class="text-coral-500">ku</span></div>
+                            <div id="mobile-role-badge" class="text-[10px] font-bold text-brand-600 mt-0.5">Orang Tua</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="mobile-kader-shortcut" onclick="activateKaderMode()" class="hidden px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-coral-500 text-white text-[10px] font-extrabold shadow-sm">
+                            Mode Kader
+                        </button>
+                        <div id="mobile-user-pill" class="text-[11px] font-bold text-brand-900 bg-surface border border-borderline px-2.5 py-1 rounded-full truncate max-w-[130px]">User</div>
+                    </div>
+                </header>
+
+                <!-- Konten Halaman Dinamis -->
+                <main id="main-content" class="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto"></main>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== FLOATING MOBILE BOTTOM NAV (MAKS 4 IKON) ==================== -->
+    <div id="mobile-bottom-nav-wrap" class="no-print hidden lg:hidden fixed bottom-0 inset-x-0 z-40 px-3 pb-3 pt-1 pointer-events-none">
+        <nav id="mobile-bottom-nav" class="w-full max-w-md mx-auto bg-white/95 backdrop-blur-xl border border-borderline rounded-[22px] shadow-[0_10px_30px_rgba(49,46,129,0.16)] px-2 py-2 flex items-center justify-around pointer-events-auto"></nav>
+    </div>
+
+    <!-- ==================== JAVASCRIPT APPLICATION ==================== -->
+    <script>
+        /* =========================================================================
+           1. LOGO KUSTOM SVG BALITAKU (Indigo -> Coral, Aksen Bintang Kilau)
+           ========================================================================= */
+        function getBalitakuLogoSVG(size = 38) {
+            return `
+                <svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" class="drop-shadow-sm">
+                    <defs>
+                        <linearGradient id="bgIC_${size}" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#4338CA"/>
+                            <stop offset="60%" stop-color="#4F46E5"/>
+                            <stop offset="100%" stop-color="#F43F5E"/>
+                        </linearGradient>
+                        <linearGradient id="coralS_${size}" x1="24" y1="20" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#FFE4E6"/>
+                            <stop offset="100%" stop-color="#FDA4AF"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="64" height="64" rx="18" fill="url(#bgIC_${size})"/>
+                    <path d="M32 52C32 52 14 41.5 14 27.5C14 21.5 18.6 17 24.2 17C27.5 17 30.4 18.7 32 21.3C33.6 18.7 36.5 17 39.8 17C45.4 17 50 21.5 50 27.5C50 41.5 32 52 32 52Z" fill="white" fill-opacity="0.16"/>
+                    <circle cx="23.5" cy="23.5" r="5" fill="white"/>
+                    <path d="M16.5 36.5C16.5 31.2 20.2 28.5 24.5 29C27.5 29.4 29.8 31.8 31.5 35.2C33.6 39.5 37.8 42.2 43 41.5C39.2 47.2 33.5 50.5 32 51.2C26.5 48.2 16.5 43.2 16.5 36.5Z" fill="white"/>
+                    <circle cx="38.5" cy="28" r="4.2" fill="url(#coralS_${size})"/>
+                    <path d="M33.2 36.5C34.2 34 36.8 33 39.4 33.6C42.2 34.3 44.2 36.8 43.6 39.8C41.2 41.4 37.2 41.2 33.2 36.5Z" fill="url(#coralS_${size})"/>
+                    <path d="M47 11L48.4 14.6L52 16L48.4 17.4L47 21L45.6 17.4L42 16L45.6 14.6L47 11Z" fill="#FEF3C7"/>
+                    <circle cx="52.5" cy="22" r="1.5" fill="#FFE4E6"/>
+                </svg>
+            `;
+        }
+
+        function mountLogos() {
+            document.getElementById('auth-logo-slot').innerHTML = getBalitakuLogoSVG(44);
+            document.getElementById('sidebar-logo-slot').innerHTML = getBalitakuLogoSVG(40);
+            document.getElementById('mobile-logo-slot').innerHTML = getBalitakuLogoSVG(34);
+        }
+
+        /* =========================================================================
+           2. SEED DATA & LOCALSTORAGE (TERMASUK FOTO, VIDEO, ULASAN PUBLIK)
+           ========================================================================= */
+        const DB_KEY = 'balitaku_v5_rwd_public_db';
+
+        function getInitialSeedData() {
+            return {
+                users: [
+                    { id: 'u_parent_1', role: 'parent', name: 'Ibu Nadia Putri', email: 'ibu.nadia@gmail.com', phone: '081234567890', password: '123456' },
+                    { id: 'u_admin_1', role: 'admin', name: 'Posyandu Melati 04', email: 'admin@posyandu-melati.id', phone: '081122334455', password: '123456' },
+                    { id: 'u_koor_1', role: 'koordinator', name: 'Puskesmas Medan Utara', email: 'koor@puskesmas-utara.go.id', phone: '081399887766', password: '123456' }
+                ],
+                patients: [
+                    {
+                        id: 'p_1', parentId: 'u_parent_1', category: 'Balita', name: 'Muhammad Arkan',
+                        nik: '1271011504240001', dob: '2024-04-15', gender: 'Laki-laki',
+                        address: 'Jl. Karya Wisata No. 12, Medan', phone: '081234567890', statusGizi: 'Gizi Baik'
+                    },
+                    {
+                        id: 'p_2', parentId: 'u_parent_1', category: 'Ibu Hamil', name: 'Ibu Nadia Putri',
+                        nik: '1271015208940002', gestationalAge: 24, bloodType: 'O',
+                        address: 'Jl. Karya Wisata No. 12, Medan', phone: '081234567890', statusGizi: 'Normal'
+                    },
+                    {
+                        id: 'p_3', parentId: 'u_other_1', category: 'Balita', name: 'Aisyah Zahra',
+                        nik: '1271012209230005', dob: '2023-09-22', gender: 'Perempuan',
+                        address: 'Jl. Eka Rasmi Gg. Melati No. 5', phone: '085261112233', statusGizi: 'Perlu Perhatian'
+                    },
+                    {
+                        id: 'p_4', parentId: 'u_other_2', category: 'Balita', name: 'Bima Pratama',
+                        nik: '1271011001250003', dob: '2025-01-10', gender: 'Laki-laki',
+                        address: 'Jl. Eka Surya No. 28', phone: '081377889900', statusGizi: 'Risiko Stunting'
+                    }
+                ],
+                schedules: [
+                    {
+                        id: 'sch_1', date: '2026-12-06', time: '08:00 - 11:30 WIB',
+                        posyanduName: 'Posyandu Melati 04', kaderName: 'Ibu Rina Sari & Ibu Tuti',
+                        nakesName: 'Bidan Ratna Dewi, S.Keb',
+                        serviceType: 'Penimbangan Balita, Imunisasi & Pemeriksaan Ibu Hamil',
+                        location: 'Balai Warga RW 04, Gedung Johor'
+                    },
+                    {
+                        id: 'sch_2', date: '2026-12-14', time: '08:30 - 11:00 WIB',
+                        posyanduName: 'Posyandu Melati 04', kaderName: 'Ibu Rina Sari & Ibu Maya',
+                        nakesName: 'dr. Anisa Putri (Puskesmas)',
+                        serviceType: 'Vitamin A, Konseling MPASI & Deteksi Stunting',
+                        location: 'Balai Warga RW 04, Gedung Johor'
+                    },
+                    {
+                        id: 'sch_3', date: '2026-12-21', time: '08:00 - 11:00 WIB',
+                        posyanduName: 'Posyandu Melati 04', kaderName: 'Ibu Tuti & Ibu Laila',
+                        nakesName: 'Bidan Ratna Dewi, S.Keb',
+                        serviceType: 'Kelas Ibu Hamil & Senam Hamil Sehat',
+                        location: 'Aula Kelurahan Gedung Johor'
+                    }
+                ],
+                queues: [
+                    { id: 'q_1', queueNumber: 'A-001', scheduleId: 'sch_1', patientId: 'p_3', patientName: 'Aisyah Zahra', category: 'Balita', status: 'Dipanggil', estimatedTime: '08:15 WIB' },
+                    { id: 'q_2', queueNumber: 'A-002', scheduleId: 'sch_1', patientId: 'p_1', patientName: 'Muhammad Arkan', category: 'Balita', status: 'Menunggu', estimatedTime: '08:30 WIB' },
+                    { id: 'q_3', queueNumber: 'A-003', scheduleId: 'sch_1', patientId: 'p_2', patientName: 'Ibu Nadia Putri', category: 'Ibu Hamil', status: 'Menunggu', estimatedTime: '08:45 WIB' }
+                ],
+                checkups: [
+                    { id: 'chk_1', patientId: 'p_1', date: '2026-09-06', weight: 11.1, height: 82.0, measureExtra: 47.4, bloodPressure: '-', immunization: 'DPT-HB-Hib', nutritionStatus: 'Gizi Baik', notes: 'Anak aktif, nafsu makan sangat baik.', kaderName: 'Ibu Rina Sari' },
+                    { id: 'chk_2', patientId: 'p_1', date: '2026-10-06', weight: 11.5, height: 83.2, measureExtra: 47.8, bloodPressure: '-', immunization: 'Vitamin A Biru', nutritionStatus: 'Gizi Baik', notes: 'Berat badan naik ideal sesuai kurva KMS.', kaderName: 'Ibu Rina Sari' },
+                    { id: 'chk_3', patientId: 'p_1', date: '2026-11-06', weight: 11.9, height: 84.5, measureExtra: 48.0, bloodPressure: '-', immunization: 'Tidak ada', nutritionStatus: 'Gizi Baik', notes: 'Pertumbuhan sangat optimal.', kaderName: 'Ibu Tuti' },
+                    { id: 'chk_4', patientId: 'p_2', date: '2026-09-06', weight: 56.5, height: 158, measureExtra: 16, bloodPressure: '110/70', immunization: 'TTD (30 Tab)', nutritionStatus: 'Normal', notes: 'TFU 16 cm, janin sehat.', kaderName: 'Ibu Rina Sari' },
+                    { id: 'chk_5', patientId: 'p_2', date: '2026-10-06', weight: 58.0, height: 158, measureExtra: 20, bloodPressure: '115/75', immunization: 'TTD (30 Tab)', nutritionStatus: 'Normal', notes: 'TFU 20 cm, tekanan darah normal.', kaderName: 'Ibu Rina Sari' },
+                    { id: 'chk_6', patientId: 'p_2', date: '2026-11-06', weight: 59.5, height: 158, measureExtra: 24, bloodPressure: '110/70', immunization: 'Kalsium & TTD', nutritionStatus: 'Normal', notes: 'TFU 24 cm sesuai usia kehamilan.', kaderName: 'Ibu Tuti' }
+                ],
+                articles: [
+                    {
+                        id: 'art_1', title: 'Cegah Stunting Sejak 1000 Hari Pertama Kehidupan', category: 'Gizi',
+                        summary: 'Panduan resmi Kementerian Kesehatan RI mengenai pemenuhan gizi seimbang untuk mencegah stunting pada balita.',
+                        sourceName: 'Ayo Sehat Kemenkes RI', url: 'https://ayosehat.kemkes.go.id/', publishedDate: '2026-11-10',
+                        imageUrl: 'https://images.unsplash.com/photo-1519689680058-324335c77eba?auto=format&fit=crop&w=800&q=80'
+                    },
+                    {
+                        id: 'art_2', title: 'Panduan MPASI Tepat & Bergizi Menurut IDAI', category: 'Balita',
+                        summary: 'Rekomendasi Ikatan Dokter Anak Indonesia mengenai tekstur, frekuensi, dan komposisi MPASI mulai usia 6 bulan.',
+                        sourceName: 'IDAI', url: 'https://www.idai.or.id/', publishedDate: '2026-11-15',
+                        imageUrl: 'https://images.unsplash.com/photo-1505576399279-565b52d4ac71?auto=format&fit=crop&w=800&q=80'
+                    },
+                    {
+                        id: 'art_3', title: 'Standar Emas ASI Eksklusif 6 Bulan Pertama', category: 'Balita',
+                        summary: 'Informasi WHO mengenai manfaat ASI eksklusif bagi imunitas dan perkembangan otak bayi.',
+                        sourceName: 'WHO', url: 'https://www.who.int/', publishedDate: '2026-11-20',
+                        imageUrl: 'https://images.unsplash.com/photo-1555252333-9f8e92e65df9?auto=format&fit=crop&w=800&q=80'
+                    },
+                    {
+                        id: 'art_4', title: 'Jadwal Imunisasi Dasar Lengkap Anak 0–5 Tahun', category: 'Imunisasi',
+                        summary: 'Daftar imunisasi wajib untuk melindungi anak dari penyakit menular berbahaya sejak dini.',
+                        sourceName: 'Ayo Sehat Kemenkes RI', url: 'https://ayosehat.kemkes.go.id/', publishedDate: '2026-11-24',
+                        imageUrl: 'https://images.unsplash.com/photo-1584515933487-779824d29309?auto=format&fit=crop&w=800&q=80'
+                    },
+                    {
+                        id: 'art_5', title: 'Nutrisi & Pemeriksaan Rutin Ibu Hamil Sehat', category: 'Ibu Hamil',
+                        summary: 'Edukasi BKKBN seputar pencegahan anemia, tablet tambah darah, dan pemeriksaan kehamilan ANC.',
+                        sourceName: 'BKKBN RI', url: 'https://www.bkkbn.go.id/', publishedDate: '2026-11-28',
+                        imageUrl: 'https://images.unsplash.com/photo-1544126592-807ade215a0b?auto=format&fit=crop&w=800&q=80'
+                    }
+                ],
+                videos: [
+                    {
+                        id: 'vid_1', title: 'Panduan Lengkap MPASI 6 Bulan Pertama yang Bergizi', duration: '06:45',
+                        channel: 'Kemenkes RI', category: 'Balita', youtubeId: 'm4H0jY8k3tA',
+                        thumbnail: 'https://images.unsplash.com/photo-1590086782957-93c06ef21604?auto=format&fit=crop&w=800&q=80'
+                    },
+                    {
+                        id: 'vid_2', title: 'Gerakan Senam Ibu Hamil Aman untuk Trimester 2 & 3', duration: '10:20',
+                        channel: 'Edukasi Bidan Sehat', category: 'Ibu Hamil', youtubeId: '44fYvxACe6I',
+                        thumbnail: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?auto=format&fit=crop&w=800&q=80'
+                    },
+                    {
+                        id: 'vid_3', title: 'Pentingnya Imunisasi Dasar Lengkap di Posyandu', duration: '04:30',
+                        channel: 'IDAI Official', category: 'Imunisasi', youtubeId: '9bZkp7q19f0',
+                        thumbnail: 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&w=800&q=80'
+                    },
+                    {
+                        id: 'vid_4', title: 'Cara Membaca Grafik KMS & Pemantauan Tumbuh Kembang', duration: '05:15',
+                        channel: 'Ayo Sehat Kemenkes', category: 'Gizi', youtubeId: 'dQw4w9WgXcQ',
+                        thumbnail: 'https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=800&q=80'
+                    }
+                ],
+                // Feed Publik Masukan, Ulasan & Pengaduan Posyandu
+                complaints: [
+                    {
+                        id: 'cmp_1', parentId: 'u_parent_1', parentName: 'Ibu Nadia Putri', isAnonymous: false,
+                        type: 'Masukan', rating: 4, subject: 'Penambahan Kursi Tunggu Ibu Hamil',
+                        message: 'Pelayanan bidan sudah sangat ramah, namun mohon ditambah kursi tunggu prioritas untuk ibu hamil di Posyandu Melati 04.',
+                        status: 'Selesai',
+                        reply: 'Terima kasih Ibu Nadia. Mulai bulan ini sudah kami sediakan 15 kursi khusus ibu hamil di area depan.',
+                        createdAt: '2026-11-18'
+                    },
+                    {
+                        id: 'cmp_2', parentId: 'u_other_1', parentName: 'Ibu Sari Wulandari', isAnonymous: false,
+                        type: 'Ulasan Positif', rating: 5, subject: 'Antrean Online Sangat Rapi & Kader Ramah',
+                        message: 'Sejak pakai Balitaku tidak perlu berdesakan lagi. Kader menimbang dengan teliti dan menjelaskan grafik pertumbuhan anak dengan sabar.',
+                        status: 'Selesai',
+                        reply: 'Terima kasih banyak atas apresiasinya Ibu Sari! Kami akan terus menjaga kualitas layanan Posyandu Melati 04.',
+                        createdAt: '2026-11-22'
+                    },
+                    {
+                        id: 'cmp_3', parentId: 'u_other_2', parentName: 'Orang Tua (Anonim)', isAnonymous: true,
+                        type: 'Pengaduan', rating: 3, subject: 'Area Parkir Motor Terbatas Saat Ramai',
+                        message: 'Saat jadwal imunisasi serentak, parkir motor di depan Balai Warga agak sempit dan berdempetan.',
+                        status: 'Diproses',
+                        reply: 'Masukan kami terima. Pengurus RW 04 sedang menata area parkir tambahan di samping balai warga untuk jadwal bulan depan.',
+                        createdAt: '2026-11-27'
+                    },
+                    {
+                        id: 'cmp_4', parentId: 'u_other_3', parentName: 'Ibu Maya Kartika', isAnonymous: false,
+                        type: 'Ulasan Positif', rating: 5, subject: 'Konsultasi MPASI Sangat Membantu',
+                        message: 'Bidan Ratna memberikan resep MPASI lokal yang mudah dibuat. Berat badan anak saya naik bagus bulan ini.',
+                        status: 'Baru',
+                        reply: '',
+                        createdAt: '2026-12-01'
+                    }
+                ],
+                puskesmasRegions: [
+                    { id: 'pkm_1', name: 'Puskesmas Medan Utara', posyanduCount: 14, balita: 420, bumil: 95, weighingCov: 91, immunCov: 89, giziBaik: 382, giziKurang: 24, stunting: 14 },
+                    { id: 'pkm_2', name: 'Puskesmas Teladan', posyanduCount: 12, balita: 365, bumil: 82, weighingCov: 88, immunCov: 86, giziBaik: 325, giziKurang: 26, stunting: 14 },
+                    { id: 'pkm_3', name: 'Puskesmas Padang Bulan', posyanduCount: 16, balita: 510, bumil: 118, weighingCov: 93, immunCov: 91, giziBaik: 468, giziKurang: 28, stunting: 14 },
+                    { id: 'pkm_4', name: 'Puskesmas Helvetia', posyanduCount: 15, balita: 480, bumil: 104, weighingCov: 85, immunCov: 84, giziBaik: 425, giziKurang: 34, stunting: 21 }
+                ]
+            };
+        }
+
+        function loadDB() {
+            try {
+                const raw = localStorage.getItem(DB_KEY);
+                if (!raw) {
+                    const seed = getInitialSeedData();
+                    localStorage.setItem(DB_KEY, JSON.stringify(seed));
+                    return seed;
+                }
+                return JSON.parse(raw);
+            } catch (e) {
+                return getInitialSeedData();
+            }
+        }
+        function saveDB(data) { localStorage.setItem(DB_KEY, JSON.stringify(data)); }
+
+        function resetDemoData() {
+            openConfirm('Reset Data Aplikasi?', 'Seluruh data akan dikembalikan ke data awal.', () => {
+                localStorage.removeItem(DB_KEY);
+                db = loadDB();
+                showToast('Data aplikasi berhasil direset!', 'success');
+                if (currentUser) renderCurrentPage();
+            });
+        }
+
+        let db = loadDB();
+        let currentUser = null;
+        let currentPage = 'parent_dashboard';
+        let activeCharts = [];
+
+        // State UI
+        let authTab = 'signin';
+        let authRole = 'parent';
+        let layananSubTab = 'antrean'; // 'antrean' | 'jadwal' | 'publik'
+        let publicFeedFilter = 'Semua'; // 'Semua' | 'Pengaduan' | 'Masukan' | 'Ulasan Positif'
+        let selectedRating = 5;
+        let adminKontenSubTab = 'edukasi';
+        let edukasiCategory = 'Semua';
+        let selectedDashPatientId = null;
+        let adminPatientSearch = '';
+        let adminPatientFilter = 'Semua';
+        let koorFilterRegion = 'Semua';
+
+        /* =========================================================================
+           3. UI HELPERS (TOAST, MODAL, CONFIRM, RATING STARS - ZERO GREEN)
+           ========================================================================= */
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const styles = {
+                success: 'bg-brand-700 border-brand-500/40',
+                error: 'bg-coral-600 border-coral-400/40',
+                info: 'bg-ocean-600 border-ocean-500/40',
+                warning: 'bg-amber-600 border-amber-400/40'
+            };
+            const icons = { success: 'check-circle-2', error: 'x-circle', info: 'info', warning: 'alert-triangle' };
+            const toast = document.createElement('div');
+            toast.className = `${styles[type] || styles.success} border text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs font-bold pointer-events-auto transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `<i data-lucide="${icons[type] || 'check-circle-2'}" class="w-4 h-4 shrink-0"></i><span class="flex-1">${message}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons();
+            requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3400);
+        }
+
+        let confirmCallback = null;
+        function openConfirm(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            confirmCallback = onConfirm;
+            const m = document.getElementById('confirm-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+            lucide.createIcons();
+        }
+        document.getElementById('confirm-cancel-btn').onclick = () => {
+            const m = document.getElementById('confirm-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+            confirmCallback = null;
+        };
+        document.getElementById('confirm-ok-btn').onclick = () => {
+            const m = document.getElementById('confirm-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+            if (confirmCallback) confirmCallback();
+            confirmCallback = null;
+        };
+
+        function openModal(title, htmlContent, wide = false) {
+            const box = document.getElementById('app-modal-box');
+            box.className = `bg-white rounded-[26px] shadow-2xl ${wide ? 'max-w-2xl' : 'max-w-lg'} w-full overflow-hidden flex flex-col max-h-[90vh] border border-borderline`;
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-body').innerHTML = htmlContent;
+            const m = document.getElementById('app-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+            lucide.createIcons();
+        }
+        function closeModal() {
+            const m = document.getElementById('app-modal');
+            document.getElementById('modal-body').innerHTML = ''; // stop video embed on close
+            m.classList.add('hidden'); m.classList.remove('flex');
+        }
+
+        function formatDateIndo(dateStr) {
+            if (!dateStr) return '-';
+            const d = new Date(dateStr);
+            if (isNaN(d)) return dateStr;
+            return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+        }
+
+        function daysUntil(dateStr) {
+            const target = new Date(dateStr);
+            const now = new Date();
+            now.setHours(0, 0, 0, 0);
+            target.setHours(0, 0, 0, 0);
+            const diff = Math.round((target - now) / (1000 * 60 * 60 * 24));
+            if (diff < 0) return 'Selesai';
+            if (diff === 0) return 'Hari Ini!';
+            if (diff === 1) return 'Besok';
+            return `${diff} Hari Lagi`;
+        }
+
+        function calculateAgeMonths(dobStr) {
+            if (!dobStr) return 0;
+            const dob = new Date(dobStr);
+            const now = new Date();
+            let months = (now.getFullYear() - dob.getFullYear()) * 12 + (now.getMonth() - dob.getMonth());
+            if (now.getDate() < dob.getDate()) months--;
+            return Math.max(0, months);
+        }
+
+        function formatAgeText(dobStr) {
+            const m = calculateAgeMonths(dobStr);
+            if (m < 12) return `${m} bln`;
+            const y = Math.floor(m / 12);
+            const rem = m % 12;
+            return rem > 0 ? `${y} thn ${rem} bln` : `${y} thn`;
+        }
+
+        function destroyCharts() {
+            activeCharts.forEach(c => c.destroy());
+            activeCharts = [];
+        }
+
+        function renderStarsHTML(rating, size = 'w-3.5 h-3.5') {
+            let html = '<span class="inline-flex items-center gap-0.5 text-amber-500">';
+            for (let i = 1; i <= 5; i++) {
+                html += `<i data-lucide="star" class="${size} ${i <= rating ? 'fill-amber-400 text-amber-500' : 'text-slate-200'}"></i>`;
+            }
+            return html + '</span>';
+        }
+
+        function getAverageRating() {
+            if (!db.complaints.length) return { avg: '5.0', count: 0 };
+            const total = db.complaints.reduce((sum, c) => sum + (c.rating || 5), 0);
+            return { avg: (total / db.complaints.length).toFixed(1), count: db.complaints.length };
+        }
+
+        function statusBadge(status) {
+            const map = {
+                'Gizi Baik': 'bg-ocean-50 text-ocean-700 border-ocean-100',
+                'Normal': 'bg-ocean-50 text-ocean-700 border-ocean-100',
+                'Perlu Perhatian': 'bg-amber-50 text-amber-700 border-amber-200/80',
+                'Risiko Stunting': 'bg-coral-50 text-coral-600 border-coral-200/70',
+                'Menunggu': 'bg-amber-50 text-amber-700 border-amber-200/80',
+                'Dipanggil': 'bg-violetx-50 text-violetx-700 border-violetx-100 animate-pulse',
+                'Baru': 'bg-coral-50 text-coral-600 border-coral-200/70',
+                'Diproses': 'bg-amber-50 text-amber-700 border-amber-200/80',
+                'Selesai': 'bg-ocean-50 text-ocean-700 border-ocean-100',
+                'Ulasan Positif': 'bg-brand-50 text-brand-700 border-brand-200/70',
+                'Masukan': 'bg-violetx-50 text-violetx-700 border-violetx-100',
+                'Pengaduan': 'bg-coral-50 text-coral-600 border-coral-200/70'
+            };
+            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${map[status] || 'bg-slate-100 text-slate-600 border-slate-200'}">${status}</span>`;
+        }
+
+        /* =========================================================================
+           4. AUTENTIKASI 4 PERAN (100% BAHASA INDONESIA, TANPA LOGIN CEPAT)
+           ========================================================================= */
+        const AUTH_ROLES = [
+            { id: 'parent', label: 'Orang Tua / Bumil', sub: 'Email Pribadi', icon: 'baby', activeBg: 'bg-brand-50 border-brand-500 text-brand-800', iconBg: 'bg-brand-600 text-white' },
+            { id: 'admin', label: 'Admin Posyandu', sub: 'Email @posyandu', icon: 'shield-check', activeBg: 'bg-coral-50 border-coral-500 text-coral-700', iconBg: 'bg-coral-500 text-white' },
+            { id: 'koordinator', label: 'Koordinator', sub: 'Email @puskesmas', icon: 'building-2', activeBg: 'bg-violetx-50 border-violetx-600 text-violetx-700', iconBg: 'bg-violetx-600 text-white' },
+            { id: 'kader', label: 'Kader Posyandu', sub: 'Komputer Admin', icon: 'monitor-check', activeBg: 'bg-amber-50 border-amber-500 text-amber-800', iconBg: 'bg-amber-500 text-white' }
+        ];
+
+        function setAuthTab(tab) {
+            authTab = tab;
+            const isIn = tab === 'signin';
+            document.getElementById('tab-signin').className = isIn
+                ? 'flex-1 py-2.5 text-xs font-extrabold rounded-xl bg-brand-600 text-white shadow-sm transition'
+                : 'flex-1 py-2.5 text-xs font-extrabold rounded-xl text-slate-500 hover:text-brand-700 transition';
+            document.getElementById('tab-signup').className = !isIn
+                ? 'flex-1 py-2.5 text-xs font-extrabold rounded-xl bg-brand-600 text-white shadow-sm transition'
+                : 'flex-1 py-2.5 text-xs font-extrabold rounded-xl text-slate-500 hover:text-brand-700 transition';
+            renderAuthForm();
+        }
+
+        function setAuthRole(role) {
+            authRole = role;
+            renderAuthRoleSelector();
+            renderAuthForm();
+        }
+
+        function renderAuthRoleSelector() {
+            document.getElementById('auth-role-selector').innerHTML = AUTH_ROLES.map(r => {
+                const active = authRole === r.id;
+                return `
+                    <button type="button" onclick="setAuthRole('${r.id}')" class="p-3 rounded-2xl border-2 text-left transition flex items-center gap-2.5 ${active ? r.activeBg + ' shadow-xs' : 'bg-white border-borderline text-slate-600 hover:border-brand-200'}">
+                        <div class="w-8 h-8 rounded-xl ${active ? r.iconBg : 'bg-surface text-slate-500'} flex items-center justify-center shrink-0">
+                            <i data-lucide="${r.icon}" class="w-4 h-4"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-xs font-extrabold leading-tight truncate">${r.label}</div>
+                            <div class="text-[10px] opacity-80 font-semibold truncate">${r.sub}</div>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function renderAuthForm() {
+            const wrap = document.getElementById('auth-dynamic-form-wrap');
+
+            if (authTab === 'signin') {
+                if (authRole === 'kader') {
+                    wrap.innerHTML = `
+                        <div class="mb-4 p-3 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-900 text-[11px] flex items-start gap-2">
+                            <i data-lucide="monitor-check" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+                            <span>Kader masuk melalui <strong>Komputer Admin Posyandu</strong> dengan akses terbatas (tanpa data inti pasien).</span>
+                        </div>
+                        <form onsubmit="handleKaderSignIn(event)" class="space-y-3.5">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Kader Bertugas</label>
+                                <input type="text" id="kader-name" required placeholder="Contoh: Ibu Rina Sari" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline focus:border-brand-500 outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Email Resmi Posyandu (Komputer Admin)</label>
+                                <input type="email" id="kader-posyandu-email" required placeholder="kader@posyandu-melati.id" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline focus:border-brand-500 outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Kode Akses Terminal Admin</label>
+                                <input type="password" id="kader-terminal-code" required placeholder="Masukkan kode: POSYANDU2026" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline focus:border-brand-500 outline-none text-sm">
+                            </div>
+                            <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-coral-500 hover:from-amber-600 hover:to-coral-600 text-white font-extrabold text-sm shadow-md transition">
+                                Buka Sesi Komputer Admin (Kader)
+                            </button>
+                        </form>
+                    `;
+                } else {
+                    const emailHints = {
+                        parent: { label: 'Email Pribadi Orang Tua / Ibu Hamil', ph: 'ibu.nadia@gmail.com' },
+                        admin: { label: 'Email Resmi Posyandu (Wajib @posyandu)', ph: 'admin@posyandu-melati.id' },
+                        koordinator: { label: 'Email Resmi Puskesmas (Wajib @puskesmas)', ph: 'koor@puskesmas-utara.go.id' }
+                    };
+                    const hint = emailHints[authRole];
+                    wrap.innerHTML = `
+                        <form onsubmit="handleSignIn(event)" class="space-y-3.5">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">${hint.label}</label>
+                                <div class="relative">
+                                    <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                                    <input type="email" id="signin-email" required placeholder="${hint.ph}" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-borderline focus:border-brand-500 outline-none text-sm">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Kata Sandi</label>
+                                <div class="relative">
+                                    <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                                    <input type="password" id="signin-password" required placeholder="Kata sandi (akun contoh: 123456)" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-borderline focus:border-brand-500 outline-none text-sm">
+                                </div>
+                            </div>
+                            <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-brand-700 via-brand-600 to-coral-500 hover:from-brand-800 hover:to-coral-600 text-white font-extrabold text-sm shadow-float transition">
+                                Masuk ke Balitaku
+                            </button>
+                        </form>
+                    `;
+                }
+            } else {
+                if (authRole === 'kader') {
+                    wrap.innerHTML = `
+                        <div class="p-5 rounded-2xl bg-amber-50 border border-amber-200/80 text-center space-y-3">
+                            <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto">
+                                <i data-lucide="shield-alert" class="w-6 h-6"></i>
+                            </div>
+                            <h4 class="font-extrabold text-sm text-amber-900">Pendaftaran Mandiri Tidak Tersedia untuk Kader</h4>
+                            <p class="text-xs text-amber-800/90 leading-relaxed">
+                                Akun Kader Posyandu hanya dibuat oleh <strong>Admin Posyandu</strong> dan diakses langsung melalui <strong>Komputer Admin</strong> menggunakan Email Resmi Posyandu serta Kode Terminal.
+                            </p>
+                            <button type="button" onclick="setAuthTab('signin')" class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold transition">
+                                Pindah ke Tab Masuk
+                            </button>
+                        </div>
+                    `;
+                } else if (authRole === 'parent') {
+                    wrap.innerHTML = `
+                        <form onsubmit="handleSignUp(event)" class="space-y-3">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Lengkap Orang Tua / Ibu Hamil</label>
+                                <input type="text" id="signup-name" required placeholder="Contoh: Ibu Dewi Lestari" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm outline-none focus:border-brand-500">
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Email Pribadi</label>
+                                    <input type="email" id="signup-email" required placeholder="ibu.dewi@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm outline-none focus:border-brand-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-600 mb-1">No. HP / WhatsApp</label>
+                                    <input type="tel" id="signup-phone" required placeholder="0812xxxx" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm outline-none focus:border-brand-500">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Kata Sandi</label>
+                                <input type="password" id="signup-password" required minlength="6" placeholder="Minimal 6 karakter" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm outline-none focus:border-brand-500">
+                            </div>
+                            <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-brand-600 to-coral-500 hover:from-brand-700 hover:to-coral-600 text-white font-extrabold text-sm shadow-float transition">
+                                Daftar & Masuk sebagai Orang Tua
+                            </button>
+                        </form>
+                    `;
+                } else if (authRole === 'admin') {
+                    wrap.innerHTML = `
+                        <form onsubmit="handleSignUp(event)" class="space-y-3">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Posyandu</label>
+                                <input type="text" id="signup-name" required placeholder="Contoh: Posyandu Mawar 02" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm outline-none focus:border-brand-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Email Resmi Posyandu (Wajib @posyandu)</label>
+                                <input type="email" id="signup-email" required placeholder="admin@posyandu-mawar.id" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm outline-none focus:border-brand-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Kata Sandi</label>
+                                <input type="password" id="signup-password" required minlength="6" placeholder="Minimal 6 karakter" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm outline-none focus:border-brand-500">
+                            </div>
+                            <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-coral-500 to-brand-600 hover:from-coral-600 hover:to-brand-700 text-white font-extrabold text-sm shadow-float transition">
+                                Daftarkan Admin Posyandu
+                            </button>
+                        </form>
+                    `;
+                } else {
+                    wrap.innerHTML = `
+                        <form onsubmit="handleSignUp(event)" class="space-y-3">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Puskesmas / Wilayah</label>
+                                <input type="text" id="signup-name" required placeholder="Contoh: Puskesmas Medan Selatan" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm outline-none focus:border-brand-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Email Resmi Puskesmas (Wajib @puskesmas)</label>
+                                <input type="email" id="signup-email" required placeholder="koor@puskesmas-selatan.go.id" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm outline-none focus:border-brand-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Kata Sandi</label>
+                                <input type="password" id="signup-password" required minlength="6" placeholder="Minimal 6 karakter" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm outline-none focus:border-brand-500">
+                            </div>
+                            <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-violetx-600 to-brand-600 hover:from-violetx-700 hover:to-brand-700 text-white font-extrabold text-sm shadow-float transition">
+                                Daftarkan Koordinator Puskesmas
+                            </button>
+                        </form>
+                    `;
+                }
+            }
+            lucide.createIcons();
+        }
+
+        function validateRoleEmail(role, email) {
+            const lower = email.toLowerCase();
+            if (role === 'admin' && !lower.includes('@posyandu')) {
+                showToast('Admin Posyandu wajib menggunakan email resmi Posyandu (@posyandu).', 'error');
+                return false;
+            }
+            if (role === 'koordinator' && !lower.includes('@puskesmas')) {
+                showToast('Koordinator Puskesmas wajib menggunakan email resmi Puskesmas (@puskesmas).', 'error');
+                return false;
+            }
+            return true;
+        }
+
+        function handleSignIn(e) {
+            e.preventDefault();
+            db = loadDB();
+            const email = document.getElementById('signin-email').value.trim().toLowerCase();
+            const pass = document.getElementById('signin-password').value;
+            if (!validateRoleEmail(authRole, email)) return;
+
+            const user = db.users.find(u => u.email.toLowerCase() === email && u.role === authRole);
+            if (!user) {
+                showToast('Akun tidak ditemukan untuk peran ini. Silakan periksa email atau daftar di tab Daftar Akun.', 'error');
+                return;
+            }
+            if (user.password !== pass) {
+                showToast('Kata sandi salah. Silakan coba lagi.', 'error');
+                return;
+            }
+            loginSuccess(user);
+        }
+
+        function handleSignUp(e) {
+            e.preventDefault();
+            db = loadDB();
+            const name = document.getElementById('signup-name').value.trim();
+            const email = document.getElementById('signup-email').value.trim().toLowerCase();
+            const phoneEl = document.getElementById('signup-phone');
+            const phone = phoneEl ? phoneEl.value.trim() : '-';
+            const password = document.getElementById('signup-password').value;
+
+            if (!validateRoleEmail(authRole, email)) return;
+            if (db.users.some(u => u.email.toLowerCase() === email)) {
+                showToast('Email sudah terdaftar. Silakan masuk di tab Masuk.', 'warning');
+                return;
+            }
+
+            const newUser = { id: `u_${authRole}_${Date.now()}`, role: authRole, name, email, phone, password };
+            db.users.push(newUser);
+            saveDB(db);
+            showToast('Pendaftaran berhasil! Selamat datang di Balitaku.', 'success');
+            loginSuccess(newUser);
+        }
+
+        function handleKaderSignIn(e) {
+            e.preventDefault();
+            const kaderName = document.getElementById('kader-name').value.trim();
+            const posyanduEmail = document.getElementById('kader-posyandu-email').value.trim().toLowerCase();
+            const code = document.getElementById('kader-terminal-code').value.trim();
+
+            if (!posyanduEmail.includes('@posyandu')) {
+                showToast('Email Komputer Admin wajib menggunakan email resmi Posyandu (@posyandu).', 'error');
+                return;
+            }
+            if (code !== 'POSYANDU2026') {
+                showToast('Kode Akses Terminal Admin tidak valid (gunakan: POSYANDU2026).', 'error');
+                return;
+            }
+            loginSuccess({
+                id: 'u_kader_' + Date.now(),
+                role: 'kader',
+                name: `${kaderName} (Kader)`,
+                email: `Terminal: ${posyanduEmail}`
+            });
+        }
+
+        function activateKaderMode() {
+            loginSuccess({
+                id: 'u_kader_admin',
+                role: 'kader',
+                name: 'Ibu Rina Sari (Kader)',
+                email: `Terminal: ${currentUser?.email || 'admin@posyandu-melati.id'}`
+            });
+        }
+
+        function loginSuccess(user) {
+            currentUser = user;
+            document.getElementById('auth-view').classList.add('hidden');
+            document.getElementById('app-shell').classList.remove('hidden');
+            document.getElementById('mobile-bottom-nav-wrap').classList.remove('hidden');
+            document.getElementById('mobile-bottom-nav-wrap').classList.add('flex');
+
+            const roleLabels = {
+                parent: 'Orang Tua / Ibu Hamil',
+                admin: 'Admin Posyandu',
+                koordinator: 'Koordinator Puskesmas',
+                kader: 'Kader (PC Admin)'
+            };
+            document.getElementById('sidebar-role-badge').textContent = roleLabels[user.role];
+            document.getElementById('mobile-role-badge').textContent = roleLabels[user.role];
+            document.getElementById('sidebar-user-name').textContent = user.name;
+            document.getElementById('sidebar-user-sub').textContent = user.email;
+            document.getElementById('sidebar-avatar').textContent = user.name.charAt(0).toUpperCase();
+            document.getElementById('mobile-user-pill').textContent = user.name;
+
+            document.getElementById('kader-top-banner').classList.toggle('hidden', user.role !== 'kader');
+            document.getElementById('sidebar-kader-shortcut').classList.toggle('hidden', user.role !== 'admin');
+            document.getElementById('mobile-kader-shortcut').classList.toggle('hidden', user.role !== 'admin');
+
+            const defaultPages = {
+                parent: 'parent_dashboard',
+                admin: 'admin_ringkasan',
+                koordinator: 'koor_statistik',
+                kader: 'kader_checkup'
+            };
+            currentPage = defaultPages[user.role];
+            buildNavigation();
+            renderCurrentPage();
+            showToast(`Masuk sebagai ${user.name}`, 'success');
+        }
+
+        function logout() {
+            openConfirm('Keluar Akun?', 'Anda akan kembali ke halaman masuk Balitaku.', () => {
+                destroyCharts();
+                currentUser = null;
+                document.getElementById('app-shell').classList.add('hidden');
+                document.getElementById('mobile-bottom-nav-wrap').classList.add('hidden');
+                document.getElementById('mobile-bottom-nav-wrap').classList.remove('flex');
+                document.getElementById('auth-view').classList.remove('hidden');
+            });
+        }
+
+        function endKaderSession() {
+            openConfirm('Keluar Sesi Kader?', 'Sesi Komputer Admin akan ditutup dan kembali ke halaman masuk.', () => {
+                destroyCharts();
+                currentUser = null;
+                document.getElementById('app-shell').classList.add('hidden');
+                document.getElementById('mobile-bottom-nav-wrap').classList.add('hidden');
+                document.getElementById('mobile-bottom-nav-wrap').classList.remove('flex');
+                document.getElementById('auth-view').classList.remove('hidden');
+                showToast('Sesi Kader telah diakhiri.', 'info');
+            });
+        }
+
+        /* =========================================================================
+           5. NAVIGASI (MAKSIMAL 4 IKON PER ROLE)
+           ========================================================================= */
+        function getNavItems(role) {
+            if (role === 'parent') {
+                return [
+                    { id: 'parent_dashboard', label: 'Beranda', icon: 'home' },
+                    { id: 'parent_layanan', label: 'Layanan', icon: 'calendar-check-2' },
+                    { id: 'parent_edukasi', label: 'Edukasi', icon: 'book-open-text' },
+                    { id: 'parent_profil', label: 'Profil', icon: 'user-round' }
+                ];
+            }
+            if (role === 'admin') {
+                return [
+                    { id: 'admin_ringkasan', label: 'Ringkasan', icon: 'layout-dashboard' },
+                    { id: 'admin_pasien', label: 'Pasien', icon: 'users' },
+                    { id: 'admin_konten', label: 'Konten & Publik', icon: 'newspaper' },
+                    { id: 'admin_laporan', label: 'Laporan', icon: 'file-bar-chart-2' }
+                ];
+            }
+            if (role === 'koordinator') {
+                return [
+                    { id: 'koor_statistik', label: 'Statistik', icon: 'bar-chart-3' },
+                    { id: 'koor_rekap', label: 'Puskesmas', icon: 'table-2' },
+                    { id: 'koor_akun', label: 'Profil', icon: 'user-check' }
+                ];
+            }
+            if (role === 'kader') {
+                return [
+                    { id: 'kader_checkup', label: 'Input Checkup', icon: 'stethoscope' },
+                    { id: 'kader_jadwal', label: 'Jadwal', icon: 'calendar-plus' },
+                    { id: 'kader_keluar', label: 'Keluar Sesi', icon: 'power' }
+                ];
+            }
+            return [];
+        }
+
+        function buildNavigation() {
+            const items = getNavItems(currentUser.role);
+            const sidebarNav = document.getElementById('sidebar-nav');
+            const mobileNav = document.getElementById('mobile-bottom-nav');
+
+            sidebarNav.innerHTML = items.map(item => {
+                const active = currentPage === item.id;
+                const activeClass = currentUser.role === 'kader'
+                    ? 'bg-amber-50 text-amber-700 font-extrabold border border-amber-200/80 shadow-xs'
+                    : 'bg-brand-50 text-brand-700 font-extrabold border border-brand-200/70 shadow-xs';
+                return `
+                    <button onclick="navigateTo('${item.id}')" class="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-xs transition-all ${active ? activeClass : 'text-slate-600 font-semibold hover:bg-surface'}">
+                        <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
+                        <span>${item.label}</span>
+                    </button>
+                `;
+            }).join('');
+
+            mobileNav.innerHTML = items.map(item => {
+                const active = currentPage === item.id;
+                const activeBg = currentUser.role === 'kader' ? 'bg-amber-50 text-amber-600' : 'bg-brand-50 text-brand-600';
+                return `
+                    <button onclick="navigateTo('${item.id}')" class="flex-1 flex flex-col items-center justify-center py-1.5 rounded-2xl transition-all ${active ? activeBg + ' font-extrabold' : 'text-slate-400 font-semibold'}">
+                        <i data-lucide="${item.icon}" class="w-5 h-5 mb-0.5"></i>
+                        <span class="text-[10px] leading-tight">${item.label.split(' ')[0]}</span>
+                    </button>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function navigateTo(pageId) {
+            if (pageId === 'kader_keluar') { endKaderSession(); return; }
+            currentPage = pageId;
+            buildNavigation();
+            renderCurrentPage();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function renderCurrentPage() {
+            db = loadDB();
+            destroyCharts();
+            const main = document.getElementById('main-content');
+            main.className = 'flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto animate-page';
+
+            switch (currentPage) {
+                case 'parent_dashboard': renderParentDashboard(main); break;
+                case 'parent_layanan': renderParentLayanan(main); break;
+                case 'parent_edukasi': renderParentEdukasi(main); break;
+                case 'parent_profil': renderParentProfil(main); break;
+                case 'admin_ringkasan': renderAdminRingkasan(main); break;
+                case 'admin_pasien': renderAdminPasien(main); break;
+                case 'admin_konten': renderAdminKonten(main); break;
+                case 'admin_laporan': renderAdminLaporan(main); break;
+                case 'koor_statistik': renderKoorStatistik(main); break;
+                case 'koor_rekap': renderKoorRekap(main); break;
+                case 'koor_akun': renderKoorAkun(main); break;
+                case 'kader_checkup': renderKaderCheckup(main); break;
+                case 'kader_jadwal': renderKaderJadwal(main); break;
+            }
+            lucide.createIcons();
+        }
+
+        /* =========================================================================
+           6. ROLE 1: ORANG TUA / IBU HAMIL
+           ========================================================================= */
+        function getMyPatients() { return db.patients.filter(p => p.parentId === currentUser.id); }
+
+        function renderParentDashboard(container) {
+            const myPatients = getMyPatients();
+            if (myPatients.length > 0 && (!selectedDashPatientId || !myPatients.some(p => p.id === selectedDashPatientId))) {
+                selectedDashPatientId = myPatients[0].id;
+            }
+            const activePt = myPatients.find(p => p.id === selectedDashPatientId);
+            const nextSch = [...db.schedules].sort((a, b) => a.date.localeCompare(b.date))[0];
+            const history = activePt ? db.checkups.filter(c => c.patientId === activePt.id).sort((a, b) => a.date.localeCompare(b.date)) : [];
+            const latestChk = history[history.length - 1];
+            const isBumil = activePt?.category === 'Ibu Hamil';
+            const ratingInfo = getAverageRating();
+
+            container.innerHTML = `
+                <!-- Banner Sapaan Bergambar Posyandu Melati 04 -->
+                <div class="relative rounded-[26px] overflow-hidden mb-6 shadow-card bg-brand-900 text-white">
+                    <img src="https://images.unsplash.com/photo-1584515933487-779824d29309?auto=format&fit=crop&w=1200&q=80"
+                         onerror="this.onerror=null;this.src='https://placehold.co/1200x400/4338ca/ffffff?text=Posyandu+Melati+04';"
+                         alt="Suasana Layanan Posyandu Melati 04"
+                         class="absolute inset-0 w-full h-full object-cover opacity-30">
+                    <div class="absolute inset-0 bg-gradient-to-r from-brand-900/95 via-brand-800/80 to-coral-600/70"></div>
+                    <div class="relative z-10 p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[10px] font-extrabold uppercase tracking-wider mb-2">
+                                <i data-lucide="sparkles" class="w-3 h-3 text-amber-300"></i> Posyandu Melati 04 • Gedung Johor
+                            </span>
+                            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">Halo, ${currentUser.name}</h1>
+                            <p class="text-xs text-brand-100/90 mt-1">Pantau tumbuh kembang si kecil & kesehatan kehamilan secara real-time.</p>
+                        </div>
+                        <button onclick="openAddParticipantModal()" class="px-4 py-2.5 rounded-2xl bg-white text-brand-700 hover:bg-brand-50 text-xs font-extrabold shadow-lg transition flex items-center gap-1.5 shrink-0 self-start sm:self-center">
+                            <i data-lucide="plus" class="w-4 h-4 text-coral-500"></i>
+                            <span>Tambah Peserta</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Grid Notifikasi Jadwal & Ringkasan Rating Publik -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+                    ${nextSch ? `
+                    <div class="lg:col-span-2 rounded-[24px] bg-gradient-to-br from-brand-700 via-brand-600 to-coral-500 p-5 text-white shadow-float relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="space-y-1.5 relative z-10">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-[10px] font-extrabold uppercase tracking-wider">
+                                    <i data-lucide="bell-ring" class="w-3 h-3"></i> Jadwal Kunjungan Berikutnya
+                                </span>
+                                <span class="px-2.5 py-1 rounded-full bg-amber-300 text-brand-900 text-[10px] font-extrabold">${daysUntil(nextSch.date)}</span>
+                            </div>
+                            <div class="text-lg font-extrabold tracking-tight">${formatDateIndo(nextSch.date)} • ${nextSch.time}</div>
+                            <div class="text-xs text-white/90 flex flex-wrap gap-x-4 gap-y-1 font-medium">
+                                <span class="inline-flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i>${nextSch.location}</span>
+                                <span class="inline-flex items-center gap-1"><i data-lucide="user-round-check" class="w-3.5 h-3.5"></i>${nextSch.kaderName}</span>
+                            </div>
+                        </div>
+                        <button onclick="layananSubTab='antrean'; navigateTo('parent_layanan');" class="px-4 py-2.5 rounded-2xl bg-white text-brand-700 hover:bg-brand-50 font-extrabold text-xs shadow-lg transition flex items-center gap-1.5 shrink-0 self-start sm:self-center relative z-10">
+                            <i data-lucide="ticket" class="w-4 h-4 text-coral-500"></i> Ambil Antrean
+                        </button>
+                    </div>
+                    ` : ''}
+
+                    <!-- Kartu Ringkasan Rating Publik Posyandu -->
+                    <div class="bg-white rounded-[24px] border border-borderline shadow-soft p-5 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">Rating Publik Posyandu</span>
+                                <i data-lucide="message-square-heart" class="w-4 h-4 text-coral-500"></i>
+                            </div>
+                            <div class="flex items-baseline gap-2 mt-1">
+                                <span class="text-3xl font-extrabold text-brand-900">${ratingInfo.avg}</span>
+                                <span class="text-xs font-bold text-slate-400">/ 5.0</span>
+                                <span class="ml-auto">${renderStarsHTML(Math.round(parseFloat(ratingInfo.avg)))}</span>
+                            </div>
+                            <p class="text-[11px] text-slate-500 mt-1">Berdasarkan <strong>${ratingInfo.count} ulasan & masukan</strong> orang tua.</p>
+                        </div>
+                        <button onclick="layananSubTab='publik'; navigateTo('parent_layanan');" class="mt-3 w-full py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-extrabold transition">
+                            Lihat Ulasan & Pengaduan Publik
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Switcher Profil Peserta & Grafik Real-Time -->
+                ${myPatients.length === 0 ? `
+                    <div class="bg-white rounded-[26px] border border-dashed border-brand-200 p-8 text-center shadow-soft">
+                        <div class="w-14 h-14 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-3">
+                            <i data-lucide="baby" class="w-7 h-7"></i>
+                        </div>
+                        <h3 class="font-extrabold text-brand-900 mb-1">Belum Ada Peserta Terdaftar</h3>
+                        <p class="text-xs text-slate-500 mb-4 max-w-sm mx-auto">Daftarkan anak (0–5 tahun) atau Ibu Hamil untuk memantau grafik tumbuh kembang secara real-time.</p>
+                        <button onclick="openAddParticipantModal()" class="px-5 py-2.5 rounded-2xl bg-brand-600 text-white text-xs font-extrabold">+ Daftar Peserta Baru</button>
+                    </div>
+                ` : `
+                    <div class="flex items-center gap-2.5 overflow-x-auto pb-2 mb-5">
+                        ${myPatients.map(p => {
+                            const active = p.id === activePt.id;
+                            const isB = p.category === 'Ibu Hamil';
+                            const activeCls = isB
+                                ? 'bg-gradient-to-r from-coral-500 to-coral-400 text-white border-transparent shadow-md'
+                                : 'bg-gradient-to-r from-brand-700 to-brand-500 text-white border-transparent shadow-md';
+                            return `
+                                <button onclick="selectedDashPatientId='${p.id}'; renderCurrentPage();" class="px-3.5 py-2.5 rounded-2xl border text-left flex items-center gap-2.5 shrink-0 transition-all ${active ? activeCls : 'bg-white text-brand-900 border-borderline hover:border-brand-300 shadow-xs'}">
+                                    <div class="w-8 h-8 rounded-xl ${active ? 'bg-white/20 text-white' : (isB ? 'bg-coral-50 text-coral-500' : 'bg-brand-50 text-brand-600')} flex items-center justify-center shrink-0">
+                                        <i data-lucide="${isB ? 'heart-handshake' : 'baby'}" class="w-4 h-4"></i>
+                                    </div>
+                                    <div>
+                                        <div class="text-xs font-extrabold leading-tight">${p.name}</div>
+                                        <div class="text-[10px] ${active ? 'text-white/85' : 'text-slate-400'} font-semibold">${isB ? 'Ibu Hamil • ' + p.gestationalAge + ' mgg' : 'Balita • ' + formatAgeText(p.dob)}</div>
+                                    </div>
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-3 mb-5">
+                        <div class="bg-white rounded-[22px] p-4 border border-borderline shadow-soft">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <span class="text-[11px] font-bold text-slate-400">Berat Badan</span>
+                                <span class="w-7 h-7 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center"><i data-lucide="scale" class="w-3.5 h-3.5"></i></span>
+                            </div>
+                            <div class="text-xl sm:text-2xl font-extrabold text-brand-900">${latestChk ? latestChk.weight : '-'} <span class="text-xs font-semibold text-slate-400">kg</span></div>
+                        </div>
+                        <div class="bg-white rounded-[22px] p-4 border border-borderline shadow-soft">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <span class="text-[11px] font-bold text-slate-400">${isBumil ? 'TFU' : 'Tinggi Badan'}</span>
+                                <span class="w-7 h-7 rounded-xl bg-ocean-50 text-ocean-600 flex items-center justify-center"><i data-lucide="ruler" class="w-3.5 h-3.5"></i></span>
+                            </div>
+                            <div class="text-xl sm:text-2xl font-extrabold text-brand-900">${latestChk ? (isBumil ? latestChk.measureExtra : latestChk.height) : '-'} <span class="text-xs font-semibold text-slate-400">cm</span></div>
+                        </div>
+                        <div class="bg-white rounded-[22px] p-4 border border-borderline shadow-soft">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <span class="text-[11px] font-bold text-slate-400">Status</span>
+                                <span class="w-7 h-7 rounded-xl bg-coral-50 text-coral-500 flex items-center justify-center"><i data-lucide="activity" class="w-3.5 h-3.5"></i></span>
+                            </div>
+                            <div class="mt-1">${statusBadge(activePt.statusGizi || 'Gizi Baik')}</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-[24px] border border-borderline shadow-card p-5 sm:p-6">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h2 class="text-sm sm:text-base font-extrabold text-brand-900">Grafik Perkembangan Real-Time</h2>
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-ocean-50 text-ocean-700 text-[10px] font-bold">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-ocean-500 animate-pulse"></span> Live
+                                    </span>
+                                </div>
+                                <p class="text-xs text-slate-400 mt-0.5">${activePt.name} — ${isBumil ? 'Berat Badan (kg) & Tinggi Fundus Uteri / TFU (cm)' : 'Berat Badan (kg) & Tinggi Badan (cm)'}</p>
+                            </div>
+                            ${latestChk ? `<span class="text-[11px] font-semibold text-slate-500 bg-surface px-3 py-1 rounded-xl border border-borderline">Update: ${formatDateIndo(latestChk.date)}</span>` : ''}
+                        </div>
+
+                        ${history.length === 0 ? `
+                            <div class="py-12 text-center text-xs text-slate-400 bg-surface rounded-2xl border border-dashed border-brand-200">
+                                Belum ada data pemeriksaan. Grafik otomatis terupdate saat Kader menginput hasil checkup.
+                            </div>
+                        ` : `
+                            <div class="h-60 sm:h-72 w-full"><canvas id="dashboardGrowthChart"></canvas></div>
+                            ${latestChk?.notes ? `
+                                <div class="mt-4 p-3.5 rounded-2xl bg-brand-50/70 border border-brand-100 flex items-start gap-2.5 text-xs text-brand-900">
+                                    <i data-lucide="clipboard-check" class="w-4 h-4 text-brand-600 shrink-0 mt-0.5"></i>
+                                    <div><strong>Catatan Kader (${latestChk.kaderName}):</strong> ${latestChk.notes}</div>
+                                </div>
+                            ` : ''}
+                        `}
+                    </div>
+                `}
+            `;
+
+            if (activePt && history.length > 0) {
+                const ctx = document.getElementById('dashboardGrowthChart').getContext('2d');
+                const grad = ctx.createLinearGradient(0, 0, 0, 260);
+                if (isBumil) {
+                    grad.addColorStop(0, 'rgba(244, 63, 94, 0.28)');
+                    grad.addColorStop(1, 'rgba(244, 63, 94, 0.0)');
+                } else {
+                    grad.addColorStop(0, 'rgba(79, 70, 229, 0.28)');
+                    grad.addColorStop(1, 'rgba(79, 70, 229, 0.0)');
+                }
+
+                activeCharts.push(new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: history.map(h => formatDateIndo(h.date)),
+                        datasets: [
+                            {
+                                label: 'Berat Badan (kg)',
+                                data: history.map(h => h.weight),
+                                borderColor: isBumil ? '#f43f5e' : '#4f46e5',
+                                backgroundColor: grad,
+                                borderWidth: 3, pointBackgroundColor: '#ffffff', pointBorderWidth: 2.5, pointRadius: 5,
+                                yAxisID: 'y', tension: 0.4, fill: true
+                            },
+                            {
+                                label: isBumil ? 'TFU (cm)' : 'Tinggi Badan (cm)',
+                                data: history.map(h => isBumil ? h.measureExtra : h.height),
+                                borderColor: isBumil ? '#4f46e5' : '#f43f5e',
+                                borderWidth: 2.5, borderDash: [5, 4], pointBackgroundColor: '#ffffff', pointBorderWidth: 2, pointRadius: 4,
+                                yAxisID: 'y1', tension: 0.4
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 16, font: { family: 'Plus Jakarta Sans', size: 11, weight: '600' } } } },
+                        scales: {
+                            x: { grid: { display: false } },
+                            y: { position: 'left', grid: { color: '#eef2ff' } },
+                            y1: { position: 'right', grid: { drawOnChartArea: false } }
+                        }
+                    }
+                }));
+            }
+        }
+
+        // MENU 2: LAYANAN (ANTREAN ONLINE + JADWAL + ULASAN & PENGADUAN PUBLIK)
+        function renderParentLayanan(container) {
+            const myPatients = getMyPatients();
+            const myIds = myPatients.map(p => p.id);
+            const calledQueue = db.queues.find(q => q.status === 'Dipanggil');
+            const myQueues = db.queues.filter(q => myIds.includes(q.patientId)).reverse();
+            const schedules = [...db.schedules].sort((a, b) => a.date.localeCompare(b.date));
+            const ratingInfo = getAverageRating();
+            const publicFeed = [...db.complaints].reverse().filter(c => publicFeedFilter === 'Semua' || c.type === publicFeedFilter);
+
+            container.innerHTML = `
+                <div class="mb-5">
+                    <h1 class="text-xl sm:text-2xl font-extrabold text-brand-900 tracking-tight">Layanan Posyandu Melati 04</h1>
+                    <p class="text-xs text-slate-500 mt-0.5">Antrean online, jadwal kegiatan, serta transparansi ulasan & pengaduan publik.</p>
+                </div>
+
+                <!-- 3 Sub-tab Layanan -->
+                <div class="flex bg-white p-1.5 rounded-2xl border border-borderline shadow-xs mb-6 overflow-x-auto gap-1">
+                    <button onclick="layananSubTab='antrean'; renderCurrentPage();" class="flex-1 min-w-[115px] px-4 py-2 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${layananSubTab==='antrean'?'bg-brand-600 text-white shadow-sm':'text-slate-500 hover:text-brand-700'}">
+                        <i data-lucide="ticket" class="w-3.5 h-3.5"></i> Antrean
+                    </button>
+                    <button onclick="layananSubTab='jadwal'; renderCurrentPage();" class="flex-1 min-w-[115px] px-4 py-2 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${layananSubTab==='jadwal'?'bg-brand-600 text-white shadow-sm':'text-slate-500 hover:text-brand-700'}">
+                        <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i> Jadwal
+                    </button>
+                    <button onclick="layananSubTab='publik'; renderCurrentPage();" class="flex-1 min-w-[140px] px-4 py-2 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5 ${layananSubTab==='publik'?'bg-brand-600 text-white shadow-sm':'text-slate-500 hover:text-brand-700'}">
+                        <i data-lucide="message-square-heart" class="w-3.5 h-3.5"></i> Ulasan Publik (${db.complaints.length})
+                    </button>
+                </div>
+
+                ${layananSubTab === 'antrean' ? `
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
+                        <div class="bg-gradient-to-br from-brand-700 to-coral-500 rounded-[24px] p-6 text-white text-center flex flex-col justify-center shadow-float">
+                            <span class="text-[11px] uppercase tracking-widest text-brand-100 font-bold">Sedang Dipanggil</span>
+                            <div class="text-5xl font-extrabold my-2 tracking-tight">${calledQueue ? calledQueue.queueNumber : '---'}</div>
+                            <div class="text-xs font-semibold text-white/90">${calledQueue ? calledQueue.patientName : 'Belum ada panggilan'}</div>
+                        </div>
+
+                        <div class="lg:col-span-2 bg-white rounded-[24px] border border-borderline shadow-card p-6">
+                            <h2 class="text-sm font-extrabold text-brand-900 mb-3.5">Ambil Nomor Antrean Baru</h2>
+                            ${myPatients.length === 0 ? `<p class="text-xs text-slate-500">Silakan daftarkan peserta terlebih dahulu di Beranda.</p>` : `
+                                <form onsubmit="handleTakeQueue(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-slate-500 mb-1">Pilih Peserta</label>
+                                        <select id="queue-patient-id" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-xs bg-white font-bold outline-none focus:border-brand-500">
+                                            ${myPatients.map(p => `<option value="${p.id}">${p.name} (${p.category})</option>`).join('')}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-slate-500 mb-1">Pilih Jadwal</label>
+                                        <select id="queue-schedule-id" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-xs bg-white font-bold outline-none focus:border-brand-500">
+                                            ${schedules.map(s => `<option value="${s.id}">${formatDateIndo(s.date)} — ${s.posyanduName}</option>`).join('')}
+                                        </select>
+                                    </div>
+                                    <button type="submit" class="sm:col-span-2 py-3 rounded-xl bg-gradient-to-r from-brand-600 to-coral-500 hover:from-brand-700 hover:to-coral-600 text-white text-xs font-extrabold shadow-sm transition">
+                                        Ambil Tiket Antrean Sekarang
+                                    </button>
+                                </form>
+                            `}
+                        </div>
+                    </div>
+
+                    <h3 class="text-sm font-extrabold text-brand-900 mb-3.5">Tiket Antrean Anda</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        ${myQueues.length === 0 ? `<div class="bg-white p-8 rounded-[24px] text-center text-xs text-slate-400 border border-borderline">Belum ada tiket antrean aktif.</div>` :
+                        myQueues.map(q => {
+                            const sch = db.schedules.find(s => s.id === q.scheduleId);
+                            return `
+                                <div class="bg-white rounded-[24px] border border-borderline shadow-soft overflow-hidden">
+                                    <div class="p-4 flex items-center justify-between gap-3">
+                                        <div>
+                                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-brand-600">${sch ? sch.posyanduName : 'Posyandu'}</span>
+                                            <div class="font-extrabold text-base text-brand-900 mt-0.5">${q.patientName}</div>
+                                            <div class="text-[11px] text-slate-500">${q.category} • Estimasi ${q.estimatedTime}</div>
+                                        </div>
+                                        <div class="px-4 py-2.5 rounded-2xl bg-brand-50 border border-brand-200/70 text-center shrink-0">
+                                            <div class="text-[9px] font-extrabold text-brand-600 uppercase">Nomor</div>
+                                            <div class="text-xl font-extrabold text-brand-800 leading-none mt-0.5">${q.queueNumber}</div>
+                                        </div>
+                                    </div>
+                                    <div class="ticket-divider border-t border-dashed border-brand-200/70 px-4 py-2.5 bg-surface/60 flex items-center justify-between text-[11px]">
+                                        <span class="text-slate-500 font-semibold">${sch ? formatDateIndo(sch.date) : '-'}</span>
+                                        ${statusBadge(q.status)}
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                ` : layananSubTab === 'jadwal' ? `
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        ${schedules.map(s => `
+                            <div class="bg-white rounded-[24px] border border-borderline shadow-soft overflow-hidden hover:border-brand-300 transition">
+                                <div class="bg-gradient-to-r from-brand-700 to-brand-500 px-5 py-3.5 text-white flex items-center justify-between">
+                                    <span class="font-extrabold text-xs inline-flex items-center gap-1.5"><i data-lucide="calendar" class="w-3.5 h-3.5"></i> ${formatDateIndo(s.date)}</span>
+                                    <span class="text-[10px] bg-white/20 px-2.5 py-0.5 rounded-full font-bold">${s.time}</span>
+                                </div>
+                                <div class="p-5 space-y-2.5 text-xs text-slate-600">
+                                    <div class="font-extrabold text-brand-900 text-base">${s.posyanduName}</div>
+                                    <div class="bg-brand-50 text-brand-800 px-3 py-2 rounded-xl font-semibold">${s.serviceType}</div>
+                                    <div class="flex items-center gap-2"><i data-lucide="users" class="w-3.5 h-3.5 text-brand-500"></i> <span><strong>Kader:</strong> ${s.kaderName}</span></div>
+                                    <div class="flex items-center gap-2"><i data-lucide="stethoscope" class="w-3.5 h-3.5 text-coral-500"></i> <span><strong>Nakes:</strong> ${s.nakesName}</span></div>
+                                    <div class="flex items-center gap-2"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400"></i> <span>${s.location}</span></div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                ` : `
+                    <!-- SUB-TAB 3: ULASAN & PENGADUAN PUBLIK POSYANDU -->
+                    <div class="bg-white rounded-[26px] border border-borderline shadow-card p-5 sm:p-6 mb-6">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-5">
+                            <div class="flex items-center gap-4">
+                                <div class="w-20 h-20 rounded-3xl bg-gradient-to-br from-brand-600 to-coral-500 text-white flex flex-col items-center justify-center shrink-0 shadow-md">
+                                    <span class="text-2xl font-extrabold leading-none">${ratingInfo.avg}</span>
+                                    <span class="text-[10px] font-bold text-white/85 mt-1">dari 5.0</span>
+                                </div>
+                                <div>
+                                    <h2 class="text-base sm:text-lg font-extrabold text-brand-900">Ringkasan Penilaian Posyandu Melati 04</h2>
+                                    <div class="flex items-center gap-2 mt-1">
+                                        ${renderStarsHTML(Math.round(parseFloat(ratingInfo.avg)), 'w-4 h-4')}
+                                        <span class="text-xs font-bold text-slate-500">(${ratingInfo.count} Ulasan & Masukan Publik)</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 mt-1">Terbuka untuk seluruh orang tua agar mengetahui kelebihan & kekurangan layanan Posyandu.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tag Kelebihan & Kekurangan -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 mt-5 pt-5 border-t border-borderline">
+                            <div class="p-3.5 rounded-2xl bg-ocean-50/70 border border-ocean-100">
+                                <div class="text-[11px] font-extrabold text-ocean-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                                    <i data-lucide="thumbs-up" class="w-3.5 h-3.5"></i> Kelebihan Posyandu
+                                </div>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <span class="px-2.5 py-1 rounded-xl bg-white text-ocean-700 text-[11px] font-bold border border-ocean-100">Bidan & Kader Ramah</span>
+                                    <span class="px-2.5 py-1 rounded-xl bg-white text-ocean-700 text-[11px] font-bold border border-ocean-100">Antrean Online Rapi</span>
+                                    <span class="px-2.5 py-1 rounded-xl bg-white text-ocean-700 text-[11px] font-bold border border-ocean-100">Penimbangan Teliti</span>
+                                </div>
+                            </div>
+                            <div class="p-3.5 rounded-2xl bg-coral-50/70 border border-coral-100">
+                                <div class="text-[11px] font-extrabold text-coral-600 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                                    <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> Area Perbaikan / Kekurangan
+                                </div>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <span class="px-2.5 py-1 rounded-xl bg-white text-coral-600 text-[11px] font-bold border border-coral-100">Ruang Tunggu Kurang Luas</span>
+                                    <span class="px-2.5 py-1 rounded-xl bg-white text-coral-600 text-[11px] font-bold border border-coral-100">Parkir Motor Terbatas</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Form Kirim Ulasan / Pengaduan Publik -->
+                        <div class="bg-white rounded-[24px] border border-borderline shadow-soft p-5 h-fit">
+                            <h3 class="text-sm font-extrabold text-brand-900 mb-3.5">Tulis Ulasan / Pengaduan Publik</h3>
+                            <form onsubmit="handlePublicFeedbackSubmit(event)" class="space-y-3">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-500 mb-1.5">Beri Penilaian Bintang</label>
+                                    <div id="star-picker" class="flex items-center gap-1.5">
+                                        ${[1,2,3,4,5].map(n => `
+                                            <button type="button" onclick="setFormRating(${n})" class="p-1 rounded-lg hover:bg-amber-50 transition">
+                                                <i data-lucide="star" class="w-6 h-6 ${n <= selectedRating ? 'fill-amber-400 text-amber-500' : 'text-slate-300'}"></i>
+                                            </button>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-500 mb-1">Jenis Pesan</label>
+                                    <select id="pub-type" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-xs bg-white font-bold outline-none focus:border-brand-500">
+                                        <option value="Ulasan Positif">Ulasan Positif / Kelebihan</option>
+                                        <option value="Masukan">Masukan / Saran</option>
+                                        <option value="Pengaduan">Pengaduan / Kekurangan</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-500 mb-1">Subjek</label>
+                                    <input type="text" id="pub-subject" required placeholder="Contoh: Pelayanan Bidan Sangat Baik" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-xs outline-none focus:border-brand-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-500 mb-1">Isi Ulasan / Pengaduan</label>
+                                    <textarea id="pub-message" required rows="3" placeholder="Ceritakan pengalaman Anda agar membantu orang tua lain & Posyandu..." class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-xs outline-none focus:border-brand-500"></textarea>
+                                </div>
+                                <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+                                    <input type="checkbox" id="pub-anon" class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                                    <span>Kirim sebagai <strong>Anonim</strong></span>
+                                </label>
+                                <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-brand-600 to-coral-500 hover:from-brand-700 hover:to-coral-600 text-white text-xs font-extrabold shadow-sm transition">
+                                    Publikasikan ke Forum Posyandu
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Feed Publik -->
+                        <div class="lg:col-span-2 space-y-4">
+                            <div class="flex items-center gap-2 overflow-x-auto pb-1">
+                                ${['Semua', 'Ulasan Positif', 'Masukan', 'Pengaduan'].map(f => `
+                                    <button onclick="publicFeedFilter='${f}'; renderCurrentPage();" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold shrink-0 transition ${publicFeedFilter===f?'bg-brand-600 text-white shadow-xs':'bg-white border border-borderline text-slate-600 hover:border-brand-300'}">${f}</button>
+                                `).join('')}
+                            </div>
+
+                            ${publicFeed.length === 0 ? `<div class="bg-white p-8 rounded-[24px] text-center text-xs text-slate-400 border border-borderline">Belum ada ulasan pada kategori ini.</div>` :
+                            publicFeed.map(c => `
+                                <div class="bg-white rounded-[24px] border border-borderline p-5 shadow-soft">
+                                    <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
+                                        <div class="flex items-center gap-2.5">
+                                            <div class="w-9 h-9 rounded-xl ${c.isAnonymous ? 'bg-slate-100 text-slate-500' : 'bg-brand-50 text-brand-700'} flex items-center justify-center font-extrabold text-xs shrink-0">
+                                                ${c.isAnonymous ? '?' : c.parentName.charAt(0)}
+                                            </div>
+                                            <div>
+                                                <div class="text-xs font-extrabold text-brand-900">${c.isAnonymous ? 'Orang Tua (Anonim)' : c.parentName}</div>
+                                                <div class="flex items-center gap-2 mt-0.5">
+                                                    ${renderStarsHTML(c.rating || 5, 'w-3 h-3')}
+                                                    <span class="text-[10px] text-slate-400">${formatDateIndo(c.createdAt)}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="flex items-center gap-1.5">
+                                            ${statusBadge(c.type || 'Masukan')}
+                                            ${statusBadge(c.status)}
+                                        </div>
+                                    </div>
+                                    <h4 class="font-extrabold text-sm text-brand-900 mt-2 mb-1">${c.subject}</h4>
+                                    <p class="text-xs text-slate-600 leading-relaxed">${c.message}</p>
+                                    ${c.reply ? `
+                                        <div class="mt-3.5 p-3.5 rounded-2xl bg-brand-50/80 border border-brand-100 text-xs text-brand-900">
+                                            <div class="font-extrabold text-[11px] text-brand-700 mb-0.5 flex items-center gap-1.5">
+                                                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Balasan Resmi Admin Posyandu Melati 04
+                                            </div>
+                                            <p class="text-slate-700">${c.reply}</p>
+                                        </div>
+                                    ` : ''}
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `}
+            `;
+        }
+
+        function setFormRating(n) {
+            selectedRating = n;
+            renderCurrentPage();
+        }
+
+        function handlePublicFeedbackSubmit(e) {
+            e.preventDefault();
+            const isAnon = document.getElementById('pub-anon').checked;
+            db.complaints.push({
+                id: 'cmp_' + Date.now(),
+                parentId: currentUser.id,
+                parentName: isAnon ? 'Orang Tua (Anonim)' : currentUser.name,
+                isAnonymous: isAnon,
+                type: document.getElementById('pub-type').value,
+                rating: selectedRating,
+                subject: document.getElementById('pub-subject').value.trim(),
+                message: document.getElementById('pub-message').value.trim(),
+                status: 'Baru',
+                reply: '',
+                createdAt: new Date().toISOString().split('T')[0]
+            });
+            saveDB(db);
+            selectedRating = 5;
+            showToast('Ulasan / pengaduan Anda berhasil dipublikasikan!', 'success');
+            renderCurrentPage();
+        }
+
+        function handleTakeQueue(e) {
+            e.preventDefault();
+            const pid = document.getElementById('queue-patient-id').value;
+            const sid = document.getElementById('queue-schedule-id').value;
+            const pt = db.patients.find(p => p.id === pid);
+            if (db.queues.some(q => q.patientId === pid && q.scheduleId === sid && q.status !== 'Selesai')) {
+                showToast('Peserta sudah memiliki antrean aktif pada jadwal ini.', 'warning'); return;
+            }
+            const num = 'A-' + String(db.queues.length + 1).padStart(3, '0');
+            db.queues.push({ id: 'q_' + Date.now(), queueNumber: num, scheduleId: sid, patientId: pid, patientName: pt.name, category: pt.category, status: 'Menunggu', estimatedTime: '09:00 WIB' });
+            saveDB(db);
+            showToast(`Tiket antrean ${num} berhasil diterbitkan!`, 'success');
+            renderCurrentPage();
+        }
+
+        // MENU 3: EDUKASI (ARTIKEL BERGAMBAR + VIDEO EDUKASI INTERAKTIF)
+        function renderParentEdukasi(container) {
+            const cats = ['Semua', 'Balita', 'Ibu Hamil', 'Gizi', 'Imunisasi'];
+            const list = db.articles.filter(a => edukasiCategory === 'Semua' || a.category === edukasiCategory);
+
+            container.innerHTML = `
+                <div class="mb-5">
+                    <h1 class="text-xl sm:text-2xl font-extrabold text-brand-900 tracking-tight">Pusat Edukasi Ibu & Anak</h1>
+                    <p class="text-xs text-slate-500 mt-0.5">Artikel bergambar resmi (Kemenkes RI, IDAI, WHO, BKKBN) & Video Edukasi pilihan.</p>
+                </div>
+
+                <!-- Filter Kategori -->
+                <div class="flex gap-2 overflow-x-auto pb-2 mb-6">
+                    ${cats.map(c => `
+                        <button onclick="edukasiCategory='${c}'; renderCurrentPage();" class="px-4 py-2 rounded-2xl text-xs font-extrabold shrink-0 transition ${edukasiCategory===c?'bg-brand-600 text-white shadow-sm':'bg-white border border-borderline text-slate-600 hover:border-brand-300'}">${c}</button>
+                    `).join('')}
+                </div>
+
+                <!-- Sub-bagian 1: Artikel Edukasi Resmi Bergambar -->
+                <div class="flex items-center justify-between mb-3.5">
+                    <h2 class="text-sm sm:text-base font-extrabold text-brand-900 flex items-center gap-2">
+                        <i data-lucide="book-open-check" class="w-4 h-4 text-brand-600"></i> Artikel Edukasi Resmi
+                    </h2>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mb-9">
+                    ${list.map(a => `
+                        <article class="bg-white rounded-[24px] border border-borderline shadow-soft overflow-hidden flex flex-col justify-between hover:shadow-card transition group">
+                            <div>
+                                <div class="relative aspect-video overflow-hidden bg-brand-100">
+                                    <img src="${a.imageUrl}"
+                                         onerror="this.onerror=null;this.src='https://placehold.co/800x450/4f46e5/ffffff?text=${encodeURIComponent(a.category)}';"
+                                         alt="${a.title}"
+                                         class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+                                    <span class="absolute top-3 left-3 px-2.5 py-1 rounded-xl bg-brand-900/80 backdrop-blur-md text-white text-[10px] font-extrabold uppercase tracking-wider">${a.category}</span>
+                                    <span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-xl bg-white/95 text-brand-800 text-[10px] font-extrabold shadow-sm">${a.sourceName}</span>
+                                </div>
+                                <div class="p-5 pb-3">
+                                    <div class="text-[10px] font-bold text-slate-400 mb-1">${formatDateIndo(a.publishedDate)}</div>
+                                    <h3 class="font-extrabold text-brand-900 text-sm mb-2 leading-snug line-clamp-2">${a.title}</h3>
+                                    <p class="text-xs text-slate-500 leading-relaxed line-clamp-3">${a.summary}</p>
+                                </div>
+                            </div>
+                            <div class="px-5 pb-5 pt-2">
+                                <a href="${a.url}" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 rounded-xl bg-brand-50 hover:bg-brand-600 text-brand-700 hover:text-white text-xs font-extrabold transition flex items-center justify-center gap-1.5">
+                                    <span>Baca di Situs Resmi</span>
+                                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                                </a>
+                            </div>
+                        </article>
+                    `).join('')}
+                </div>
+
+                <!-- Sub-bagian 2: Video Edukasi Pilihan -->
+                <div class="flex items-center justify-between mb-3.5">
+                    <h2 class="text-sm sm:text-base font-extrabold text-brand-900 flex items-center gap-2">
+                        <i data-lucide="play-circle" class="w-4 h-4 text-coral-500"></i> Video Edukasi Pilihan
+                    </h2>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    ${db.videos.map(v => `
+                        <div onclick="openVideoModal('${v.id}')" class="bg-white rounded-[22px] border border-borderline shadow-soft overflow-hidden cursor-pointer hover:shadow-card transition group">
+                            <div class="relative aspect-video bg-brand-900 overflow-hidden">
+                                <img src="${v.thumbnail}"
+                                     onerror="this.onerror=null;this.src='https://placehold.co/800x450/f43f5e/ffffff?text=Video+Edukasi';"
+                                     alt="${v.title}"
+                                     class="w-full h-full object-cover opacity-85 group-hover:scale-105 transition duration-500">
+                                <div class="absolute inset-0 bg-brand-900/30 flex items-center justify-center">
+                                    <div class="w-12 h-12 rounded-full bg-white/95 text-coral-500 flex items-center justify-center shadow-lg group-hover:scale-110 transition">
+                                        <i data-lucide="play" class="w-5 h-5 fill-coral-500 ml-0.5"></i>
+                                    </div>
+                                </div>
+                                <span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-brand-900/85 text-white text-[10px] font-extrabold">${v.duration}</span>
+                            </div>
+                            <div class="p-4">
+                                <span class="text-[10px] font-extrabold text-coral-500 uppercase">${v.category} • ${v.channel}</span>
+                                <h3 class="font-extrabold text-xs text-brand-900 mt-1 leading-snug line-clamp-2">${v.title}</h3>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function openVideoModal(vidId) {
+            const v = db.videos.find(x => x.id === vidId);
+            if (!v) return;
+            openModal(v.title, `
+                <div class="space-y-4">
+                    <div class="aspect-video w-full rounded-2xl overflow-hidden bg-brand-900 shadow-md">
+                        <iframe class="w-full h-full" src="https://www.youtube.com/embed/${v.youtubeId}" title="${v.title}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <div class="text-xs font-extrabold text-brand-900">${v.channel}</div>
+                            <div class="text-[11px] text-slate-500">Kategori: ${v.category} • Durasi ${v.duration}</div>
+                        </div>
+                        <a href="https://www.youtube.com/watch?v=${v.youtubeId}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-coral-500 hover:bg-coral-600 text-white text-xs font-extrabold inline-flex items-center gap-1.5 transition">
+                            <i data-lucide="youtube" class="w-4 h-4"></i> Tonton di YouTube
+                        </a>
+                    </div>
+                </div>
+            `, true);
+        }
+
+        // MENU 4: PROFIL (PESERTA & RIWAYAT TUMBUH KEMBANG)
+        function renderParentProfil(container) {
+            const myPatients = getMyPatients();
+            const myIds = myPatients.map(p => p.id);
+            const myCheckups = db.checkups.filter(c => myIds.includes(c.patientId)).reverse();
+
+            container.innerHTML = `
+                <div class="flex items-center justify-between gap-3 mb-6">
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-extrabold text-brand-900 tracking-tight">Profil & Riwayat Kesehatan</h1>
+                        <p class="text-xs text-slate-500">${currentUser.name} • ${currentUser.email}</p>
+                    </div>
+                    <button onclick="logout()" class="px-3.5 py-2 rounded-xl bg-coral-50 text-coral-600 text-xs font-extrabold hover:bg-coral-100 transition inline-flex items-center gap-1.5">
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Keluar
+                    </button>
+                </div>
+
+                <div class="flex items-center justify-between mb-3.5">
+                    <h2 class="text-sm font-extrabold text-brand-900">Peserta Terdaftar (${myPatients.length})</h2>
+                    <button onclick="openAddParticipantModal()" class="px-3.5 py-2 rounded-xl bg-brand-600 text-white text-xs font-extrabold">+ Tambah Peserta</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-6">
+                    ${myPatients.map(p => `
+                        <div class="bg-white rounded-2xl border border-borderline p-4 flex items-center justify-between gap-3 shadow-soft">
+                            <div class="flex items-center gap-3">
+                                <div class="w-11 h-11 rounded-2xl ${p.category==='Ibu Hamil'?'bg-coral-50 text-coral-500':'bg-brand-50 text-brand-600'} flex items-center justify-center">
+                                    <i data-lucide="${p.category==='Ibu Hamil'?'heart-handshake':'baby'}" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <div class="font-extrabold text-sm text-brand-900">${p.name}</div>
+                                    <div class="text-[11px] text-slate-500">${p.category==='Balita' ? 'Balita • ' + formatAgeText(p.dob) : 'Ibu Hamil • ' + p.gestationalAge + ' mgg'}</div>
+                                </div>
+                            </div>
+                            ${statusBadge(p.statusGizi)}
+                        </div>
+                    `).join('')}
+                </div>
+
+                <h2 class="text-sm font-extrabold text-brand-900 mb-3">Riwayat Lengkap Tumbuh Kembang</h2>
+                <div class="bg-white rounded-[24px] border border-borderline shadow-soft overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-surface text-slate-500 uppercase text-[10px]">
+                            <tr>
+                                <th class="px-4 py-3">Tanggal</th>
+                                <th class="px-4 py-3">Peserta</th>
+                                <th class="px-4 py-3">BB / TB</th>
+                                <th class="px-4 py-3">Imunisasi / Catatan</th>
+                                <th class="px-4 py-3">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-borderline">
+                            ${myCheckups.length === 0 ? `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">Belum ada riwayat checkup.</td></tr>` :
+                            myCheckups.map(c => {
+                                const pt = myPatients.find(x => x.id === c.patientId);
+                                return `
+                                    <tr>
+                                        <td class="px-4 py-3 whitespace-nowrap font-medium">${formatDateIndo(c.date)}</td>
+                                        <td class="px-4 py-3 font-extrabold text-brand-900">${pt ? pt.name : '-'}</td>
+                                        <td class="px-4 py-3">${c.weight} kg / ${c.height} cm</td>
+                                        <td class="px-4 py-3 text-slate-500">${c.immunization} — ${c.notes || '-'}</td>
+                                        <td class="px-4 py-3">${statusBadge(c.nutritionStatus)}</td>
+                                    </tr>
+                                `;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function openAddParticipantModal() {
+            openModal('Daftar Peserta Baru', `
+                <form onsubmit="handleAddParticipantSubmit(event)" class="space-y-3.5">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Kategori Peserta</label>
+                        <select id="np-cat" onchange="document.getElementById('np-balita').classList.toggle('hidden', this.value!=='Balita'); document.getElementById('np-bumil').classList.toggle('hidden', this.value==='Balita');" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm bg-white font-bold">
+                            <option value="Balita">Balita (Usia 0–5 Tahun)</option>
+                            <option value="Ibu Hamil">Ibu Hamil</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Nama Lengkap</label>
+                        <input type="text" id="np-name" required placeholder="Nama anak / ibu hamil" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm">
+                    </div>
+                    <div id="np-balita" class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal Lahir</label>
+                            <input type="date" id="np-dob" value="2025-05-01" class="w-full px-3 py-2.5 rounded-xl border border-borderline text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Jenis Kelamin</label>
+                            <select id="np-gender" class="w-full px-3 py-2.5 rounded-xl border border-borderline text-sm bg-white">
+                                <option value="Laki-laki">Laki-laki</option>
+                                <option value="Perempuan">Perempuan</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="np-bumil" class="hidden grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Usia Hamil (Minggu)</label>
+                            <input type="number" id="np-gest" value="16" min="1" max="42" class="w-full px-3 py-2.5 rounded-xl border border-borderline text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">Gol. Darah</label>
+                            <select id="np-blood" class="w-full px-3 py-2.5 rounded-xl border border-borderline text-sm bg-white">
+                                <option>O</option><option>A</option><option>B</option><option>AB</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Alamat</label>
+                        <input type="text" id="np-addr" required value="Medan Johor" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm">
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-extrabold">Simpan Peserta</button>
+                </form>
+            `);
+        }
+
+        function handleAddParticipantSubmit(e) {
+            e.preventDefault();
+            const cat = document.getElementById('np-cat').value;
+            const dob = document.getElementById('np-dob').value;
+            if (cat === 'Balita' && calculateAgeMonths(dob) > 60) {
+                showToast('Usia anak maksimal 5 tahun (60 bulan).', 'error'); return;
+            }
+            const pt = {
+                id: 'p_' + Date.now(), parentId: currentUser.id, category: cat,
+                name: document.getElementById('np-name').value.trim(),
+                nik: '127101' + Math.floor(1000000000 + Math.random() * 9000000000),
+                dob, gender: document.getElementById('np-gender').value,
+                gestationalAge: parseInt(document.getElementById('np-gest').value) || 16,
+                bloodType: document.getElementById('np-blood').value,
+                address: document.getElementById('np-addr').value.trim(),
+                phone: currentUser.phone || '-',
+                statusGizi: cat === 'Balita' ? 'Gizi Baik' : 'Normal'
+            };
+            db.patients.push(pt);
+            saveDB(db);
+            selectedDashPatientId = pt.id;
+            closeModal();
+            showToast(`${pt.name} berhasil didaftarkan!`, 'success');
+            renderCurrentPage();
+        }
+
+        /* =========================================================================
+           7. ROLE 2: ADMIN POSYANDU (4 MENU)
+           ========================================================================= */
+        function renderAdminRingkasan(container) {
+            const balita = db.patients.filter(p => p.category === 'Balita').length;
+            const bumil = db.patients.filter(p => p.category === 'Ibu Hamil').length;
+            const pendingCmp = db.complaints.filter(c => c.status !== 'Selesai').length;
+            const activeQ = db.queues.filter(q => q.status !== 'Selesai').length;
+
+            container.innerHTML = `
+                <div class="mb-5">
+                    <p class="text-[11px] font-bold text-brand-600 uppercase tracking-wider">Dashboard Admin Posyandu</p>
+                    <h1 class="text-xl sm:text-2xl font-extrabold text-brand-900 tracking-tight">${currentUser.name}</h1>
+                </div>
+
+                <div class="mb-6 rounded-[26px] bg-gradient-to-br from-brand-800 via-brand-600 to-coral-500 p-5 sm:p-6 text-white shadow-float flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-[10px] font-extrabold uppercase tracking-wider mb-2">
+                            <i data-lucide="monitor-check" class="w-3.5 h-3.5"></i> Komputer Admin Posyandu
+                        </span>
+                        <h2 class="text-lg font-extrabold">Buka Mode Kader Posyandu</h2>
+                        <p class="text-xs text-white/85 mt-0.5 max-w-md">Aktifkan akses terbatas bagi Kader untuk mengelola jadwal & input checkup tanpa membuka database inti pasien.</p>
+                    </div>
+                    <button onclick="activateKaderMode()" class="px-5 py-3 rounded-2xl bg-white text-brand-700 hover:bg-brand-50 font-extrabold text-xs shadow-lg transition shrink-0 self-start sm:self-center">
+                        Aktifkan Mode Kader
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mb-6">
+                    <div class="bg-white p-4 rounded-[22px] border border-borderline shadow-soft"><div class="text-[11px] font-bold text-slate-400">Total Balita</div><div class="text-2xl font-extrabold text-brand-600 mt-1">${balita}</div></div>
+                    <div class="bg-white p-4 rounded-[22px] border border-borderline shadow-soft"><div class="text-[11px] font-bold text-slate-400">Ibu Hamil</div><div class="text-2xl font-extrabold text-coral-500 mt-1">${bumil}</div></div>
+                    <div class="bg-white p-4 rounded-[22px] border border-borderline shadow-soft"><div class="text-[11px] font-bold text-slate-400">Antrean Aktif</div><div class="text-2xl font-extrabold text-ocean-600 mt-1">${activeQ}</div></div>
+                    <div class="bg-white p-4 rounded-[22px] border border-borderline shadow-soft"><div class="text-[11px] font-bold text-slate-400">Aduan / Ulasan Baru</div><div class="text-2xl font-extrabold text-amber-600 mt-1">${pendingCmp}</div></div>
+                </div>
+            `;
+        }
+
+        function renderAdminPasien(container) {
+            const filtered = db.patients.filter(p => {
+                const matchCat = adminPatientFilter === 'Semua' || p.category === adminPatientFilter;
+                const matchQ = p.name.toLowerCase().includes(adminPatientSearch.toLowerCase()) || (p.nik || '').includes(adminPatientSearch);
+                return matchCat && matchQ;
+            });
+
+            container.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-extrabold text-brand-900">Database Inti Pasien</h1>
+                        <p class="text-xs text-slate-500">Kelola data Balita & Ibu Hamil lengkap (NIK, alamat, status).</p>
+                    </div>
+                    <button onclick="openAdminPatientModal()" class="px-4 py-2.5 rounded-2xl bg-brand-600 text-white text-xs font-extrabold shadow-sm">+ Tambah Pasien</button>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2.5 mb-4">
+                    <input type="text" oninput="adminPatientSearch=this.value; renderCurrentPage();" value="${adminPatientSearch}" placeholder="Cari nama atau NIK..." class="flex-1 px-4 py-2.5 rounded-2xl bg-white border border-borderline text-xs outline-none focus:border-brand-500">
+                    <div class="flex gap-1.5">
+                        ${['Semua', 'Balita', 'Ibu Hamil'].map(f => `
+                            <button onclick="adminPatientFilter='${f}'; renderCurrentPage();" class="px-3.5 py-2 rounded-xl text-xs font-bold ${adminPatientFilter===f?'bg-brand-600 text-white':'bg-white border border-borderline text-slate-600'}">${f}</button>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-[24px] border border-borderline shadow-soft overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-surface text-slate-500 uppercase text-[10px]">
+                            <tr><th class="px-4 py-3">Nama & NIK</th><th class="px-4 py-3">Kategori</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-borderline">
+                            ${filtered.map(p => `
+                                <tr class="hover:bg-surface/50">
+                                    <td class="px-4 py-3">
+                                        <div class="font-extrabold text-brand-900">${p.name}</div>
+                                        <div class="text-[10px] text-slate-400 font-mono">${p.nik || '-'} • ${p.address || '-'}</div>
+                                    </td>
+                                    <td class="px-4 py-3 font-semibold">${p.category}</td>
+                                    <td class="px-4 py-3">${statusBadge(p.statusGizi)}</td>
+                                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                                        <button onclick="openAdminPatientModal('${p.id}')" class="p-1.5 text-ocean-600 hover:bg-ocean-50 rounded-lg"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                                        <button onclick="deleteAdminPatient('${p.id}')" class="p-1.5 text-coral-600 hover:bg-coral-50 rounded-lg"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function openAdminPatientModal(id = null) {
+            const p = id ? db.patients.find(x => x.id === id) : null;
+            openModal(p ? 'Edit Pasien' : 'Tambah Pasien Baru', `
+                <form onsubmit="saveAdminPatient(event, '${id || ''}')" class="space-y-3">
+                    <input type="text" id="ap-name" required value="${p?.name || ''}" placeholder="Nama Lengkap" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm">
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <select id="ap-cat" class="px-3 py-2.5 rounded-xl border border-borderline text-sm bg-white font-semibold">
+                            <option value="Balita" ${p?.category==='Balita'?'selected':''}>Balita</option>
+                            <option value="Ibu Hamil" ${p?.category==='Ibu Hamil'?'selected':''}>Ibu Hamil</option>
+                        </select>
+                        <select id="ap-st" class="px-3 py-2.5 rounded-xl border border-borderline text-sm bg-white font-semibold">
+                            <option ${p?.statusGizi==='Gizi Baik'?'selected':''}>Gizi Baik</option>
+                            <option ${p?.statusGizi==='Normal'?'selected':''}>Normal</option>
+                            <option ${p?.statusGizi==='Perlu Perhatian'?'selected':''}>Perlu Perhatian</option>
+                            <option ${p?.statusGizi==='Risiko Stunting'?'selected':''}>Risiko Stunting</option>
+                        </select>
+                    </div>
+                    <input type="text" id="ap-nik" value="${p?.nik || ''}" placeholder="NIK (16 digit)" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm">
+                    <input type="text" id="ap-addr" value="${p?.address || ''}" placeholder="Alamat Domisili" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm">
+                    <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 text-white text-sm font-extrabold">Simpan Data</button>
+                </form>
+            `);
+        }
+
+        function saveAdminPatient(e, id) {
+            e.preventDefault();
+            const d = {
+                name: document.getElementById('ap-name').value.trim(),
+                category: document.getElementById('ap-cat').value,
+                statusGizi: document.getElementById('ap-st').value,
+                nik: document.getElementById('ap-nik').value.trim(),
+                address: document.getElementById('ap-addr').value.trim()
+            };
+            if (id) {
+                const i = db.patients.findIndex(x => x.id === id);
+                if (i !== -1) db.patients[i] = { ...db.patients[i], ...d };
+            } else {
+                db.patients.push({ id: 'p_' + Date.now(), parentId: 'u_admin', dob: '2024-06-01', gestationalAge: 20, ...d });
+            }
+            saveDB(db); closeModal(); showToast('Data pasien disimpan.', 'success'); renderCurrentPage();
+        }
+
+        function deleteAdminPatient(id) {
+            openConfirm('Hapus Pasien?', 'Data pasien akan dihapus permanen.', () => {
+                db.patients = db.patients.filter(p => p.id !== id);
+                saveDB(db); showToast('Pasien dihapus.', 'info'); renderCurrentPage();
+            });
+        }
+
+        function renderAdminKonten(container) {
+            container.innerHTML = `
+                <div class="mb-5">
+                    <h1 class="text-xl sm:text-2xl font-extrabold text-brand-900">Konten Edukasi & Ulasan Publik</h1>
+                    <p class="text-xs text-slate-500">Kelola artikel bergambar resmi dan balas ulasan/pengaduan publik Posyandu.</p>
+                </div>
+
+                <div class="inline-flex bg-white p-1.5 rounded-2xl border border-borderline shadow-xs mb-6 w-full sm:w-auto">
+                    <button onclick="adminKontenSubTab='edukasi'; renderCurrentPage();" class="flex-1 sm:flex-none px-5 py-2 rounded-xl text-xs font-extrabold transition ${adminKontenSubTab==='edukasi'?'bg-brand-600 text-white shadow-sm':'text-slate-500'}">Artikel Edukasi (${db.articles.length})</button>
+                    <button onclick="adminKontenSubTab='pengaduan'; renderCurrentPage();" class="flex-1 sm:flex-none px-5 py-2 rounded-xl text-xs font-extrabold transition ${adminKontenSubTab==='pengaduan'?'bg-brand-600 text-white shadow-sm':'text-slate-500'}">Ulasan & Pengaduan Publik (${db.complaints.length})</button>
+                </div>
+
+                ${adminKontenSubTab === 'edukasi' ? `
+                    <div class="flex justify-end mb-3.5">
+                        <button onclick="openAdminArticleModal()" class="px-4 py-2.5 rounded-2xl bg-brand-600 text-white text-xs font-extrabold">+ Tambah Artikel Bergambar</button>
+                    </div>
+                    <div class="space-y-3">
+                        ${db.articles.map(a => `
+                            <div class="bg-white p-4 rounded-2xl border border-borderline shadow-soft flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <img src="${a.imageUrl}" onerror="this.onerror=null;this.src='https://placehold.co/120x80/4f46e5/ffffff?text=Artikel';" class="w-16 h-12 rounded-xl object-cover shrink-0">
+                                    <div class="min-w-0">
+                                        <span class="text-[10px] font-extrabold text-brand-600 uppercase">${a.category} • ${a.sourceName}</span>
+                                        <div class="font-extrabold text-sm text-brand-900 truncate">${a.title}</div>
+                                        <div class="text-[11px] text-ocean-600 truncate">${a.url}</div>
+                                    </div>
+                                </div>
+                                <button onclick="deleteAdminArticle('${a.id}')" class="p-2 text-coral-600 hover:bg-coral-50 rounded-xl shrink-0"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                            </div>
+                        `).join('')}
+                    </div>
+                ` : `
+                    <div class="space-y-3.5">
+                        ${[...db.complaints].reverse().map(c => `
+                            <div class="bg-white p-5 rounded-[24px] border border-borderline shadow-soft">
+                                <div class="flex flex-wrap justify-between items-center gap-2 mb-1.5">
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-extrabold text-sm text-brand-900">${c.subject}</span>
+                                        <span class="text-[11px] text-slate-400">(${c.isAnonymous ? 'Anonim' : c.parentName})</span>
+                                        ${renderStarsHTML(c.rating || 5, 'w-3 h-3')}
+                                    </div>
+                                    <div class="flex items-center gap-1.5">
+                                        ${statusBadge(c.type || 'Masukan')}
+                                        ${statusBadge(c.status)}
+                                    </div>
+                                </div>
+                                <p class="text-xs text-slate-600 mb-3.5">${c.message}</p>
+                                <form onsubmit="replyComplaint(event, '${c.id}')" class="flex flex-col sm:flex-row gap-2">
+                                    <select id="st-${c.id}" class="px-3 py-2 rounded-xl border border-borderline text-xs bg-white font-bold">
+                                        <option value="Baru" ${c.status==='Baru'?'selected':''}>Baru</option>
+                                        <option value="Diproses" ${c.status==='Diproses'?'selected':''}>Diproses</option>
+                                        <option value="Selesai" ${c.status==='Selesai'?'selected':''}>Selesai</option>
+                                    </select>
+                                    <input type="text" id="rp-${c.id}" required value="${c.reply || ''}" placeholder="Tulis balasan resmi (tampil publik ke semua orang tua)..." class="flex-1 px-3.5 py-2 rounded-xl border border-borderline text-xs outline-none focus:border-brand-500">
+                                    <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-extrabold">Simpan & Balas</button>
+                                </form>
+                            </div>
+                        `).join('')}
+                    </div>
+                `}
+            `;
+        }
+
+        function openAdminArticleModal() {
+            openModal('Tambah Artikel Edukasi Bergambar', `
+                <form onsubmit="saveAdminArticle(event)" class="space-y-3">
+                    <input type="text" id="aa-title" required placeholder="Judul Artikel" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm">
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <select id="aa-cat" class="px-3 py-2.5 rounded-xl border border-borderline text-sm bg-white font-semibold">
+                            <option>Balita</option><option>Ibu Hamil</option><option>Gizi</option><option>Imunisasi</option>
+                        </select>
+                        <input type="text" id="aa-src" required value="Kemenkes RI" class="px-3 py-2.5 rounded-xl border border-borderline text-sm">
+                    </div>
+                    <input type="url" id="aa-img" required value="https://images.unsplash.com/photo-1519689680058-324335c77eba?auto=format&fit=crop&w=800&q=80" placeholder="URL Gambar Cover" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm">
+                    <input type="url" id="aa-url" required value="https://ayosehat.kemkes.go.id/" placeholder="URL Situs Resmi" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm">
+                    <textarea id="aa-sum" required rows="2" placeholder="Ringkasan singkat..." class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm"></textarea>
+                    <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 text-white text-sm font-extrabold">Simpan Artikel</button>
+                </form>
+            `);
+        }
+
+        function saveAdminArticle(e) {
+            e.preventDefault();
+            db.articles.unshift({
+                id: 'art_' + Date.now(),
+                title: document.getElementById('aa-title').value.trim(),
+                category: document.getElementById('aa-cat').value,
+                sourceName: document.getElementById('aa-src').value.trim(),
+                imageUrl: document.getElementById('aa-img').value.trim(),
+                url: document.getElementById('aa-url').value.trim(),
+                summary: document.getElementById('aa-sum').value.trim(),
+                publishedDate: new Date().toISOString().split('T')[0]
+            });
+            saveDB(db); closeModal(); showToast('Artikel ditambahkan.', 'success'); renderCurrentPage();
+        }
+
+        function deleteAdminArticle(id) {
+            db.articles = db.articles.filter(a => a.id !== id);
+            saveDB(db); showToast('Artikel dihapus.', 'info'); renderCurrentPage();
+        }
+
+        function replyComplaint(e, id) {
+            e.preventDefault();
+            const c = db.complaints.find(x => x.id === id);
+            if (c) {
+                c.status = document.getElementById(`st-${id}`).value;
+                c.reply = document.getElementById(`rp-${id}`).value.trim();
+                saveDB(db); showToast('Balasan resmi dipublikasikan ke semua Orang Tua!', 'success'); renderCurrentPage();
+            }
+        }
+
+        function renderAdminLaporan(container) {
+            const balita = db.patients.filter(p => p.category === 'Balita').length;
+            const bumil = db.patients.filter(p => p.category === 'Ibu Hamil').length;
+            container.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-extrabold text-brand-900">Laporan Bulanan Posyandu</h1>
+                        <p class="text-xs text-slate-500">Ringkasan KPI, cetak laporan, dan unduh CSV.</p>
+                    </div>
+                    <div class="flex gap-2 no-print">
+                        <button onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-brand-600 text-white text-xs font-extrabold inline-flex items-center gap-1.5"><i data-lucide="printer" class="w-3.5 h-3.5"></i> Cetak</button>
+                        <button onclick="downloadAdminCSV()" class="px-3.5 py-2 rounded-xl bg-brand-900 text-white text-xs font-extrabold inline-flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i> CSV</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mb-5">
+                    <div class="bg-white p-4 rounded-2xl border border-borderline shadow-soft"><div class="text-[11px] font-bold text-slate-400">Total Balita</div><div class="text-2xl font-extrabold text-brand-600 mt-1">${balita}</div></div>
+                    <div class="bg-white p-4 rounded-2xl border border-borderline shadow-soft"><div class="text-[11px] font-bold text-slate-400">Ibu Hamil</div><div class="text-2xl font-extrabold text-coral-500 mt-1">${bumil}</div></div>
+                    <div class="bg-white p-4 rounded-2xl border border-borderline shadow-soft"><div class="text-[11px] font-bold text-slate-400">Total Checkup</div><div class="text-2xl font-extrabold text-ocean-600 mt-1">${db.checkups.length}</div></div>
+                    <div class="bg-white p-4 rounded-2xl border border-borderline shadow-soft"><div class="text-[11px] font-bold text-slate-400">Jadwal Aktif</div><div class="text-2xl font-extrabold text-violetx-600 mt-1">${db.schedules.length}</div></div>
+                </div>
+                <div class="bg-white rounded-[24px] border border-borderline shadow-soft overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-surface text-slate-500 uppercase text-[10px]">
+                            <tr><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Pasien</th><th class="px-4 py-3">BB / TB</th><th class="px-4 py-3">Status</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-borderline">
+                            ${[...db.checkups].reverse().map(c => {
+                                const pt = db.patients.find(p => p.id === c.patientId);
+                                return `<tr><td class="px-4 py-3">${formatDateIndo(c.date)}</td><td class="px-4 py-3 font-extrabold text-brand-900">${pt ? pt.name : '-'}</td><td class="px-4 py-3">${c.weight} kg / ${c.height} cm</td><td class="px-4 py-3">${statusBadge(c.nutritionStatus)}</td></tr>`;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function downloadAdminCSV() {
+            const rows = [['Tanggal', 'Pasien', 'Berat (kg)', 'Tinggi (cm)', 'Imunisasi', 'Status']];
+            db.checkups.forEach(c => {
+                const pt = db.patients.find(p => p.id === c.patientId);
+                rows.push([c.date, pt ? pt.name : '-', c.weight, c.height, c.immunization, c.nutritionStatus]);
+            });
+            exportCSV(rows, 'Laporan_Bulanan_Balitaku.csv');
+        }
+
+        /* =========================================================================
+           8. ROLE 3: KOORDINATOR PUSKESMAS
+           ========================================================================= */
+        function renderKoorStatistik(container) {
+            const regions = db.puskesmasRegions.filter(r => koorFilterRegion === 'Semua' || r.id === koorFilterRegion);
+            const sumBalita = regions.reduce((s, r) => s + r.balita, 0);
+            const sumBumil = regions.reduce((s, r) => s + r.bumil, 0);
+            const sumBaik = regions.reduce((s, r) => s + r.giziBaik, 0);
+            const sumKurang = regions.reduce((s, r) => s + r.giziKurang, 0);
+            const sumStunting = regions.reduce((s, r) => s + r.stunting, 0);
+            const avgImmun = Math.round(regions.reduce((s, r) => s + r.immunCov, 0) / (regions.length || 1));
+
+            container.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-extrabold text-brand-900">Statistik Wilayah Puskesmas</h1>
+                        <p class="text-xs text-slate-500">Pantau capaian imunisasi, kunjungan, dan status gizi daerah.</p>
+                    </div>
+                    <select onchange="koorFilterRegion=this.value; renderCurrentPage();" class="px-3.5 py-2 rounded-xl bg-white border border-borderline text-xs font-bold">
+                        <option value="Semua">Semua Puskesmas</option>
+                        ${db.puskesmasRegions.map(r => `<option value="${r.id}" ${koorFilterRegion===r.id?'selected':''}>${r.name}</option>`).join('')}
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mb-5">
+                    <div class="bg-white p-4 rounded-2xl border border-borderline shadow-soft"><div class="text-[11px] font-bold text-slate-400">Total Balita</div><div class="text-2xl font-extrabold text-brand-600 mt-1">${sumBalita}</div></div>
+                    <div class="bg-white p-4 rounded-2xl border border-borderline shadow-soft"><div class="text-[11px] font-bold text-slate-400">Ibu Hamil</div><div class="text-2xl font-extrabold text-coral-500 mt-1">${sumBumil}</div></div>
+                    <div class="bg-white p-4 rounded-2xl border border-borderline shadow-soft"><div class="text-[11px] font-bold text-slate-400">Cakupan Imunisasi</div><div class="text-2xl font-extrabold text-ocean-600 mt-1">${avgImmun}%</div></div>
+                    <div class="bg-white p-4 rounded-2xl border border-borderline shadow-soft"><div class="text-[11px] font-bold text-slate-400">Gizi Baik</div><div class="text-2xl font-extrabold text-violetx-600 mt-1">${Math.round((sumBaik/(sumBalita||1))*100)}%</div></div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    <div class="lg:col-span-2 bg-white p-5 rounded-[24px] border border-borderline shadow-card">
+                        <h2 class="text-sm font-extrabold text-brand-900 mb-3">Perbandingan Balita & Ibu Hamil</h2>
+                        <div class="h-60"><canvas id="koorBar"></canvas></div>
+                    </div>
+                    <div class="bg-white p-5 rounded-[24px] border border-borderline shadow-card">
+                        <h2 class="text-sm font-extrabold text-brand-900 mb-3">Distribusi Status Gizi</h2>
+                        <div class="h-60"><canvas id="koorPie"></canvas></div>
+                    </div>
+                </div>
+            `;
+
+            activeCharts.push(new Chart(document.getElementById('koorBar'), {
+                type: 'bar',
+                data: {
+                    labels: regions.map(r => r.name.replace('Puskesmas ', '')),
+                    datasets: [
+                        { label: 'Balita', data: regions.map(r => r.balita), backgroundColor: '#4f46e5', borderRadius: 8 },
+                        { label: 'Ibu Hamil', data: regions.map(r => r.bumil), backgroundColor: '#fb7185', borderRadius: 8 }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            }));
+
+            activeCharts.push(new Chart(document.getElementById('koorPie'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Gizi Baik', 'Perlu Perhatian', 'Stunting'],
+                    datasets: [{ data: [sumBaik, sumKurang, sumStunting], backgroundColor: ['#0ea5e9', '#f59e0b', '#f43f5e'], borderWidth: 0 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+            }));
+        }
+
+        function renderKoorRekap(container) {
+            container.innerHTML = `
+                <div class="flex items-center justify-between mb-5">
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-extrabold text-brand-900">Daftar Puskesmas</h1>
+                        <p class="text-xs text-slate-500">Tabel detail cakupan per Puskesmas wilayah.</p>
+                    </div>
+                    <button onclick="downloadKoorCSV()" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-extrabold inline-flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i> Ekspor CSV</button>
+                </div>
+                <div class="bg-white rounded-[24px] border border-borderline shadow-soft overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-surface text-slate-500 uppercase text-[10px]">
+                            <tr><th class="px-4 py-3">Puskesmas</th><th class="px-4 py-3">Balita / Bumil</th><th class="px-4 py-3">Timbang</th><th class="px-4 py-3">Imunisasi</th><th class="px-4 py-3">Stunting</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-borderline">
+                            ${db.puskesmasRegions.map(r => `
+                                <tr>
+                                    <td class="px-4 py-3 font-extrabold text-brand-900">${r.name}</td>
+                                    <td class="px-4 py-3">${r.balita} / ${r.bumil}</td>
+                                    <td class="px-4 py-3 font-extrabold text-ocean-600">${r.weighingCov}%</td>
+                                    <td class="px-4 py-3 font-extrabold text-violetx-600">${r.immunCov}%</td>
+                                    <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full bg-coral-50 text-coral-600 font-extrabold">${r.stunting}</span></td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function downloadKoorCSV() {
+            const rows = [['Puskesmas', 'Balita', 'Ibu Hamil', 'Timbang (%)', 'Imunisasi (%)', 'Stunting']];
+            db.puskesmasRegions.forEach(r => rows.push([r.name, r.balita, r.bumil, r.weighingCov, r.immunCov, r.stunting]));
+            exportCSV(rows, 'Rekap_Puskesmas_Balitaku.csv');
+        }
+
+        function renderKoorAkun(container) {
+            container.innerHTML = `
+                <div class="max-w-md mx-auto bg-white rounded-[26px] border border-borderline p-7 text-center shadow-card">
+                    <div class="w-16 h-16 rounded-2xl bg-violetx-50 text-violetx-600 flex items-center justify-center text-2xl font-extrabold mx-auto mb-3">${currentUser.name.charAt(0)}</div>
+                    <h2 class="font-extrabold text-lg text-brand-900">${currentUser.name}</h2>
+                    <p class="text-xs text-slate-500 mb-6">Koordinator Puskesmas • ${currentUser.email}</p>
+                    <button onclick="logout()" class="w-full py-3 rounded-xl bg-coral-50 text-coral-600 font-extrabold text-xs hover:bg-coral-100">Keluar Akun</button>
+                </div>
+            `;
+        }
+
+        /* =========================================================================
+           9. ROLE 4: KADER POSYANDU (MODE KOMPUTER ADMIN)
+           ========================================================================= */
+        function renderKaderCheckup(container) {
+            const activeQueues = db.queues.filter(q => q.status !== 'Selesai');
+            container.innerHTML = `
+                <div class="mb-5">
+                    <h1 class="text-xl sm:text-2xl font-extrabold text-brand-900">Input Hasil Checkup Antrean</h1>
+                    <p class="text-xs text-slate-500">Data langsung tersinkron ke Grafik Real-Time di Beranda Orang Tua.</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                    <div class="bg-white rounded-[24px] border border-borderline shadow-soft p-5">
+                        <h2 class="text-sm font-extrabold text-brand-900 mb-3.5">Antrean Aktif (${activeQueues.length})</h2>
+                        <div class="space-y-2.5">
+                            ${activeQueues.length === 0 ? `<p class="text-xs text-slate-400 text-center py-6">Semua antrean selesai.</p>` :
+                            activeQueues.map(q => `
+                                <div class="p-3.5 rounded-2xl border ${q.status==='Dipanggil'?'border-violetx-100 bg-violetx-50/70':'border-borderline bg-surface'} flex items-center justify-between gap-2">
+                                    <div>
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="font-extrabold text-xs text-brand-700">${q.queueNumber}</span>
+                                            ${statusBadge(q.status)}
+                                        </div>
+                                        <div class="font-extrabold text-xs text-brand-900 mt-1">${q.patientName}</div>
+                                        <div class="text-[10px] text-slate-500">${q.category}</div>
+                                    </div>
+                                    <button onclick="document.getElementById('chk-qid').value='${q.id}'" class="px-3 py-1.5 rounded-xl bg-brand-600 text-white text-[11px] font-extrabold">Pilih</button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-2 bg-white rounded-[24px] border border-borderline shadow-card p-6">
+                        <h2 class="text-sm font-extrabold text-brand-900 mb-4">Form Input Pemeriksaan</h2>
+                        <form onsubmit="handleKaderCheckupSubmit(event)" class="space-y-3.5">
+                            <select id="chk-qid" required class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-xs bg-white font-extrabold">
+                                <option value="">-- Pilih Peserta dari Antrean Aktif --</option>
+                                ${activeQueues.map(q => `<option value="${q.id}">[${q.queueNumber}] ${q.patientName} (${q.category})</option>`).join('')}
+                            </select>
+                            <div class="grid grid-cols-3 gap-3">
+                                <div>
+                                    <label class="block text-[10px] font-bold text-slate-500 mb-1">Berat (kg)</label>
+                                    <input type="number" step="0.1" required id="chk-w" placeholder="12.3" class="w-full px-3 py-2.5 rounded-xl border border-borderline text-xs">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-bold text-slate-500 mb-1">Tinggi (cm)</label>
+                                    <input type="number" step="0.5" required id="chk-h" placeholder="86.0" class="w-full px-3 py-2.5 rounded-xl border border-borderline text-xs">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-bold text-slate-500 mb-1">LK / TFU (cm)</label>
+                                    <input type="number" step="0.1" id="chk-ex" placeholder="48.5" class="w-full px-3 py-2.5 rounded-xl border border-borderline text-xs">
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <input type="text" id="chk-imm" placeholder="Imunisasi / Vitamin" class="px-3.5 py-2.5 rounded-xl border border-borderline text-xs">
+                                <select id="chk-st" class="px-3.5 py-2.5 rounded-xl border border-borderline text-xs bg-white font-bold">
+                                    <option>Gizi Baik</option><option>Normal</option><option>Perlu Perhatian</option><option>Risiko Stunting</option>
+                                </select>
+                            </div>
+                            <textarea id="chk-note" rows="2" placeholder="Catatan kader untuk Orang Tua..." class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-xs"></textarea>
+                            <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-coral-500 hover:from-amber-600 hover:to-coral-600 text-white font-extrabold text-xs shadow-md transition">
+                                Simpan Checkup & Update Grafik Orang Tua
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            `;
+        }
+
+        function handleKaderCheckupSubmit(e) {
+            e.preventDefault();
+            const qid = document.getElementById('chk-qid').value;
+            const q = db.queues.find(x => x.id === qid);
+            if (!q) return;
+            const st = document.getElementById('chk-st').value;
+            db.checkups.push({
+                id: 'chk_' + Date.now(), patientId: q.patientId,
+                date: new Date().toISOString().split('T')[0],
+                weight: parseFloat(document.getElementById('chk-w').value),
+                height: parseFloat(document.getElementById('chk-h').value),
+                measureExtra: parseFloat(document.getElementById('chk-ex').value) || 0,
+                bloodPressure: '115/75',
+                immunization: document.getElementById('chk-imm').value.trim() || 'Tidak ada',
+                nutritionStatus: st,
+                notes: document.getElementById('chk-note').value.trim(),
+                kaderName: currentUser.name
+            });
+            q.status = 'Selesai';
+            const pt = db.patients.find(p => p.id === q.patientId);
+            if (pt) pt.statusGizi = st;
+            saveDB(db);
+            showToast(`Checkup ${q.patientName} tersimpan & Grafik Orang Tua terupdate!`, 'success');
+            renderCurrentPage();
+        }
+
+        function renderKaderJadwal(container) {
+            const schedules = [...db.schedules].sort((a, b) => a.date.localeCompare(b.date));
+            container.innerHTML = `
+                <div class="flex items-center justify-between mb-5">
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-extrabold text-brand-900">Kelola Jadwal Posyandu</h1>
+                        <p class="text-xs text-slate-500">Jadwal langsung tampil di Notifikasi Beranda Orang Tua.</p>
+                    </div>
+                    <button onclick="openKaderScheduleModal()" class="px-4 py-2.5 rounded-2xl bg-amber-500 text-white text-xs font-extrabold shadow-sm">+ Jadwal</button>
+                </div>
+                <div class="space-y-3">
+                    ${schedules.map(s => `
+                        <div class="bg-white p-4 rounded-2xl border border-borderline shadow-soft flex items-center justify-between gap-3">
+                            <div>
+                                <div class="text-xs font-extrabold text-brand-600">${formatDateIndo(s.date)} • ${s.time}</div>
+                                <div class="font-extrabold text-sm text-brand-900">${s.posyanduName}</div>
+                                <div class="text-[11px] text-slate-500">${s.nakesName} • ${s.location}</div>
+                            </div>
+                            <button onclick="deleteKaderSchedule('${s.id}')" class="p-2 text-coral-600 hover:bg-coral-50 rounded-xl"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function openKaderScheduleModal() {
+            openModal('Tambah Jadwal Posyandu', `
+                <form onsubmit="saveKaderSchedule(event)" class="space-y-3">
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <input type="date" id="ks-date" required value="2026-12-08" class="px-3 py-2.5 rounded-xl border border-borderline text-sm">
+                        <input type="text" id="ks-time" required value="08:00 - 11:30 WIB" class="px-3 py-2.5 rounded-xl border border-borderline text-sm">
+                    </div>
+                    <input type="text" id="ks-name" required value="Posyandu Melati 04" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm">
+                    <input type="text" id="ks-nakes" required value="Bidan Ratna Dewi, S.Keb" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm">
+                    <input type="text" id="ks-loc" required value="Balai Warga RW 04, Gedung Johor" class="w-full px-3.5 py-2.5 rounded-xl border border-borderline text-sm">
+                    <button type="submit" class="w-full py-3 rounded-xl bg-amber-500 text-white text-sm font-extrabold">Simpan Jadwal</button>
+                </form>
+            `);
+        }
+
+        function saveKaderSchedule(e) {
+            e.preventDefault();
+            db.schedules.push({
+                id: 'sch_' + Date.now(),
+                date: document.getElementById('ks-date').value,
+                time: document.getElementById('ks-time').value.trim(),
+                posyanduName: document.getElementById('ks-name').value.trim(),
+                kaderName: currentUser.name,
+                nakesName: document.getElementById('ks-nakes').value.trim(),
+                serviceType: 'Penimbangan Balita, Imunisasi & Ibu Hamil',
+                location: document.getElementById('ks-loc').value.trim()
+            });
+            saveDB(db); closeModal(); showToast('Jadwal ditambahkan & disinkronkan!', 'success'); renderCurrentPage();
+        }
+
+        function deleteKaderSchedule(id) {
+            db.schedules = db.schedules.filter(s => s.id !== id);
+            saveDB(db); showToast('Jadwal dihapus.', 'info'); renderCurrentPage();
+        }
+
+        function exportCSV(rows, filename) {
+            const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = filename; a.click();
+            URL.revokeObjectURL(url);
+            showToast(`File ${filename} berhasil diunduh.`, 'success');
+        }
+
+        // Inisialisasi
+        window.addEventListener('DOMContentLoaded', () => {
+            mountLogos();
+            renderAuthRoleSelector();
+            renderAuthForm();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
