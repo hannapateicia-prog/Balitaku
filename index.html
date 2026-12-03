@@ -93,6 +93,7 @@
             #main-wrapper { margin-left: 0 !important; padding-bottom: 0 !important; }
         }
     </style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="antialiased selection:bg-brand-100 selection:text-brand-900 min-h-screen flex flex-col">
 
@@ -313,6 +314,207 @@
     <!-- ==================== JAVASCRIPT APPLICATION ==================== -->
     <script>
         /* =========================================================================
+           0. KONEKSI & SINKRONISASI DATABASE SUPABASE
+           ========================================================================= */
+        const SUPABASE_URL = 'https://efoxhdxwvkwwiaamrloy.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_4iJO2K724pyhuSvWzoNmqg_V_CD7c_i';
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        let supabaseConnected = false;
+
+        // Pemetaan nilai UI <-> Enum Database PostgreSQL Supabase
+        const ROLE_TO_DB = { parent: 'orang_tua', admin: 'admin_posyandu', koordinator: 'koordinator_puskesmas', kader: 'kader_posyandu' };
+        const ROLE_FROM_DB = { orang_tua: 'parent', admin_posyandu: 'admin', koordinator_puskesmas: 'koordinator', kader_posyandu: 'kader' };
+
+        const GIZI_TO_DB = { 'Gizi Baik': 'gizi_baik', 'Normal': 'normal_kehamilan', 'Perlu Perhatian': 'gizi_kurang', 'Risiko Stunting': 'stunting' };
+        const GIZI_FROM_DB = { gizi_baik: 'Gizi Baik', normal_kehamilan: 'Normal', gizi_kurang: 'Perlu Perhatian', gizi_lebih: 'Perlu Perhatian', stunting: 'Risiko Stunting', risiko_tinggi: 'Perlu Perhatian' };
+
+        const ART_CAT_TO_DB = { 'Balita': 'tumbuh_kembang', 'Ibu Hamil': 'kehamilan', 'Gizi': 'gizi_balita', 'Imunisasi': 'imunisasi' };
+        const ART_CAT_FROM_DB = { tumbuh_kembang: 'Balita', parenting: 'Balita', kehamilan: 'Ibu Hamil', gizi_balita: 'Gizi', imunisasi: 'Imunisasi' };
+
+        const CMP_TYPE_TO_DB = { 'Ulasan Positif': 'kelebihan', 'Masukan': 'perbaikan', 'Pengaduan': 'pengaduan' };
+        const CMP_TYPE_FROM_DB = { kelebihan: 'Ulasan Positif', perbaikan: 'Masukan', pengaduan: 'Pengaduan' };
+
+        const CMP_STATUS_TO_DB = { 'Baru': 'baru', 'Diproses': 'diproses', 'Selesai': 'selesai' };
+        const CMP_STATUS_FROM_DB = { baru: 'Baru', diproses: 'Diproses', selesai: 'Selesai' };
+
+        const QUEUE_STATUS_FROM_DB = { menunggu: 'Menunggu', diperiksa: 'Dipanggil', selesai: 'Selesai', batal: 'Selesai' };
+
+        function extractYoutubeId(url) {
+            if (!url) return 'dQw4w9WgXcQ';
+            const match = url.match(/(?:v=|youtu\.be\/|embed\/)([a-zA-Z0-9_-]{11})/);
+            return match ? match[1] : 'dQw4w9WgXcQ';
+        }
+
+        function parseTimeRange(timeStr) {
+            const matches = (timeStr || '').match(/(\d{2}:\d{2})/g);
+            return {
+                start: matches && matches[0] ? matches[0] + ':00' : '08:00:00',
+                end: matches && matches[1] ? matches[1] + ':00' : '11:30:00'
+            };
+        }
+
+        async function syncFromSupabase() {
+            try {
+                const [
+                    usersRes, pesertaRes, jadwalRes, antreanRes,
+                    periksaRes, artikelRes, videoRes, ulasanRes
+                ] = await Promise.all([
+                    supabaseClient.from('users').select('*').order('id', { ascending: true }),
+                    supabaseClient.from('peserta').select('*').order('id', { ascending: true }),
+                    supabaseClient.from('jadwal_posyandu').select('*').order('tanggal', { ascending: true }),
+                    supabaseClient.from('antrean').select('*').order('id', { ascending: true }),
+                    supabaseClient.from('riwayat_pemeriksaan').select('*').order('tanggal_periksa', { ascending: true }),
+                    supabaseClient.from('artikel_edukasi').select('*').order('created_at', { ascending: false }),
+                    supabaseClient.from('video_edukasi').select('*').order('created_at', { ascending: false }),
+                    supabaseClient.from('pengaduan_ulasan').select('*').order('created_at', { ascending: true })
+                ]);
+
+                if (usersRes.error) throw usersRes.error;
+                supabaseConnected = true;
+
+                const seed = getInitialSeedData();
+                const userMap = {};
+                const mappedUsers = (usersRes.data || []).map(u => {
+                    const obj = {
+                        id: String(u.id),
+                        role: ROLE_FROM_DB[u.role] || 'parent',
+                        name: u.nama_lengkap,
+                        email: u.email,
+                        phone: u.no_hp || '-',
+                        password: u.password_hash
+                    };
+                    userMap[obj.id] = obj;
+                    return obj;
+                });
+
+                const latestStatusByPeserta = {};
+                (periksaRes.data || []).forEach(r => {
+                    latestStatusByPeserta[String(r.peserta_id)] = GIZI_FROM_DB[r.status_gizi] || 'Gizi Baik';
+                });
+
+                const pesertaMap = {};
+                const mappedPatients = (pesertaRes.data || []).map(p => {
+                    const isBumil = p.kategori === 'ibu_hamil';
+                    const obj = {
+                        id: String(p.id),
+                        parentId: String(p.user_id),
+                        category: isBumil ? 'Ibu Hamil' : 'Balita',
+                        name: p.nama_lengkap,
+                        nik: p.nik,
+                        dob: p.tanggal_lahir,
+                        gender: p.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki',
+                        gestationalAge: 20,
+                        bloodType: p.golongan_darah || '-',
+                        address: p.alamat_domisili || '-',
+                        phone: userMap[String(p.user_id)]?.phone || '-',
+                        statusGizi: latestStatusByPeserta[String(p.id)] || (isBumil ? 'Normal' : 'Gizi Baik')
+                    };
+                    pesertaMap[obj.id] = obj;
+                    return obj;
+                });
+
+                const mappedSchedules = (jadwalRes.data || []).map(j => ({
+                    id: String(j.id),
+                    date: j.tanggal,
+                    time: `${(j.jam_mulai || '08:00').slice(0, 5)} - ${(j.jam_selesai || '11:30').slice(0, 5)} WIB`,
+                    posyanduName: 'Posyandu Melati 04',
+                    kaderName: j.nama_kader_nakes || 'Kader Posyandu',
+                    nakesName: j.nama_kader_nakes || 'Bidan Posyandu',
+                    serviceType: j.judul_kegiatan,
+                    location: j.lokasi
+                }));
+
+                const mappedQueues = (antreanRes.data || []).map(a => {
+                    const pt = pesertaMap[String(a.peserta_id)];
+                    return {
+                        id: String(a.id),
+                        queueNumber: a.kode_tiket || ('A-' + String(a.nomor_antrean).padStart(3, '0')),
+                        scheduleId: String(a.jadwal_id),
+                        patientId: String(a.peserta_id),
+                        patientName: pt ? pt.name : `Peserta #${a.peserta_id}`,
+                        category: pt ? pt.category : 'Balita',
+                        status: QUEUE_STATUS_FROM_DB[a.status] || 'Menunggu',
+                        estimatedTime: '08:30 WIB'
+                    };
+                });
+
+                const mappedCheckups = (periksaRes.data || []).map(r => ({
+                    id: String(r.id),
+                    patientId: String(r.peserta_id),
+                    date: r.tanggal_periksa,
+                    weight: Number(r.berat_badan_kg) || 0,
+                    height: Number(r.tinggi_badan_cm) || 0,
+                    measureExtra: Number(r.tinggi_fundus_uteri_cm || r.lingkar_kepala_cm) || 0,
+                    bloodPressure: r.tekanan_darah || '-',
+                    immunization: r.imunisasi_diberikan || 'Tidak ada',
+                    nutritionStatus: GIZI_FROM_DB[r.status_gizi] || 'Gizi Baik',
+                    notes: r.catatan_petugas || '',
+                    kaderName: userMap[String(r.diinput_oleh)]?.name || 'Kader Posyandu'
+                }));
+
+                const mappedArticles = (artikelRes.data || []).map(a => ({
+                    id: String(a.id),
+                    title: a.judul,
+                    category: ART_CAT_FROM_DB[a.kategori] || 'Gizi',
+                    summary: a.ringkasan,
+                    sourceName: a.sumber_resmi,
+                    url: a.url_resmi,
+                    publishedDate: (a.created_at || new Date().toISOString()).split('T')[0],
+                    imageUrl: a.gambar_url || 'https://images.unsplash.com/photo-1519689680058-324335c77eba?auto=format&fit=crop&w=800&q=80'
+                }));
+
+                const mappedVideos = (videoRes.data || []).map(v => ({
+                    id: String(v.id),
+                    title: v.judul,
+                    duration: v.durasi || '05:00',
+                    channel: v.sumber_channel,
+                    category: ART_CAT_FROM_DB[v.kategori] || 'Balita',
+                    youtubeId: extractYoutubeId(v.youtube_url),
+                    thumbnail: v.thumbnail_url || 'https://images.unsplash.com/photo-1555252333-9f8e92e65df9?auto=format&fit=crop&w=800&q=80'
+                }));
+
+                const mappedComplaints = (ulasanRes.data || []).map(c => ({
+                    id: String(c.id),
+                    parentId: String(c.user_id),
+                    parentName: c.is_anonim ? 'Orang Tua (Anonim)' : (userMap[String(c.user_id)]?.name || 'Orang Tua'),
+                    isAnonymous: Boolean(c.is_anonim),
+                    type: CMP_TYPE_FROM_DB[c.tipe] || 'Masukan',
+                    rating: Number(c.rating) || 5,
+                    subject: c.subjek,
+                    message: c.isi_pesan,
+                    status: CMP_STATUS_FROM_DB[c.status] || 'Baru',
+                    reply: c.balasan_admin || '',
+                    createdAt: (c.created_at || new Date().toISOString()).split('T')[0]
+                }));
+
+                db = {
+                    users: mappedUsers.length ? mappedUsers : seed.users,
+                    patients: mappedPatients,
+                    schedules: mappedSchedules,
+                    queues: mappedQueues,
+                    checkups: mappedCheckups,
+                    articles: mappedArticles.length ? mappedArticles : seed.articles,
+                    videos: mappedVideos.length ? mappedVideos : seed.videos,
+                    complaints: mappedComplaints,
+                    puskesmasRegions: seed.puskesmasRegions
+                };
+                saveDB(db);
+                console.log('✅ Berhasil sinkronisasi dengan Supabase!', {
+                    users: db.users.length,
+                    peserta: db.patients.length,
+                    jadwal: db.schedules.length,
+                    antrean: db.queues.length,
+                    ulasan: db.complaints.length
+                });
+                return true;
+            } catch (err) {
+                supabaseConnected = false;
+                console.error('❌ Gagal sinkronisasi Supabase (menggunakan cache lokal):', err.message || err);
+                return false;
+            }
+        }
+
+        /* =========================================================================
            1. LOGO KUSTOM SVG BALITAKU (Indigo -> Coral, Aksen Bintang Kilau)
            ========================================================================= */
         function getBalitakuLogoSVG(size = 38) {
@@ -531,10 +733,9 @@
         function saveDB(data) { localStorage.setItem(DB_KEY, JSON.stringify(data)); }
 
         function resetDemoData() {
-            openConfirm('Reset Data Aplikasi?', 'Seluruh data akan dikembalikan ke data awal.', () => {
-                localStorage.removeItem(DB_KEY);
-                db = loadDB();
-                showToast('Data aplikasi berhasil direset!', 'success');
+            openConfirm('Sinkronisasi Ulang Database?', 'Aplikasi akan memuat ulang data terbaru langsung dari Supabase.', async () => {
+                const ok = await syncFromSupabase();
+                showToast(ok ? 'Data berhasil disinkronkan dari Supabase!' : 'Gagal terhubung ke Supabase, memakai cache lokal.', ok ? 'success' : 'warning');
                 if (currentUser) renderCurrentPage();
             });
         }
@@ -893,9 +1094,9 @@
             return true;
         }
 
-        function handleSignIn(e) {
+        async function handleSignIn(e) {
             e.preventDefault();
-            db = loadDB();
+            await syncFromSupabase();
             const email = document.getElementById('signin-email').value.trim().toLowerCase();
             const pass = document.getElementById('signin-password').value;
             if (!validateRoleEmail(authRole, email)) return;
@@ -912,9 +1113,8 @@
             loginSuccess(user);
         }
 
-        function handleSignUp(e) {
+        async function handleSignUp(e) {
             e.preventDefault();
-            db = loadDB();
             const name = document.getElementById('signup-name').value.trim();
             const email = document.getElementById('signup-email').value.trim().toLowerCase();
             const phoneEl = document.getElementById('signup-phone');
@@ -927,10 +1127,24 @@
                 return;
             }
 
-            const newUser = { id: `u_${authRole}_${Date.now()}`, role: authRole, name, email, phone, password };
-            db.users.push(newUser);
-            saveDB(db);
-            showToast('Pendaftaran berhasil! Selamat datang di Balitaku.', 'success');
+            const { data, error } = await supabaseClient.from('users').insert([{
+                nama_lengkap: name,
+                email: email,
+                password_hash: password,
+                no_hp: phone,
+                role: ROLE_TO_DB[authRole] || 'orang_tua',
+                posyandu_id: authRole === 'koordinator' ? null : 1,
+                puskesmas_id: authRole === 'koordinator' ? 1 : null
+            }]).select().single();
+
+            if (error) {
+                showToast('Gagal daftar ke Supabase: ' + error.message, 'error');
+                return;
+            }
+
+            await syncFromSupabase();
+            const newUser = db.users.find(u => u.id === String(data.id)) || { id: String(data.id), role: authRole, name, email, phone, password };
+            showToast('Pendaftaran berhasil & tersimpan di Supabase!', 'success');
             loginSuccess(newUser);
         }
 
@@ -1101,7 +1315,6 @@
         }
 
         function renderCurrentPage() {
-            db = loadDB();
             destroyCharts();
             const main = document.getElementById('main-content');
             main.className = 'flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto animate-page';
@@ -1583,40 +1796,60 @@
             renderCurrentPage();
         }
 
-        function handlePublicFeedbackSubmit(e) {
+        async function handlePublicFeedbackSubmit(e) {
             e.preventDefault();
             const isAnon = document.getElementById('pub-anon').checked;
-            db.complaints.push({
-                id: 'cmp_' + Date.now(),
-                parentId: currentUser.id,
-                parentName: isAnon ? 'Orang Tua (Anonim)' : currentUser.name,
-                isAnonymous: isAnon,
-                type: document.getElementById('pub-type').value,
+            const uiType = document.getElementById('pub-type').value;
+            const subject = document.getElementById('pub-subject').value.trim();
+            const message = document.getElementById('pub-message').value.trim();
+
+            const { error } = await supabaseClient.from('pengaduan_ulasan').insert([{
+                user_id: Number(currentUser.id) || 1,
+                posyandu_id: 1,
+                tipe: CMP_TYPE_TO_DB[uiType] || 'perbaikan',
+                kategori: 'pelayanan',
                 rating: selectedRating,
-                subject: document.getElementById('pub-subject').value.trim(),
-                message: document.getElementById('pub-message').value.trim(),
-                status: 'Baru',
-                reply: '',
-                createdAt: new Date().toISOString().split('T')[0]
-            });
-            saveDB(db);
+                subjek: subject,
+                isi_pesan: message,
+                is_anonim: isAnon,
+                is_publik: true,
+                status: 'baru'
+            }]);
+
+            if (error) {
+                showToast('Gagal menyimpan ulasan ke Supabase: ' + error.message, 'error');
+                return;
+            }
+            await syncFromSupabase();
             selectedRating = 5;
-            showToast('Ulasan / pengaduan Anda berhasil dipublikasikan!', 'success');
+            showToast('Ulasan / pengaduan berhasil disimpan ke Supabase!', 'success');
             renderCurrentPage();
         }
 
-        function handleTakeQueue(e) {
+        async function handleTakeQueue(e) {
             e.preventDefault();
             const pid = document.getElementById('queue-patient-id').value;
             const sid = document.getElementById('queue-schedule-id').value;
-            const pt = db.patients.find(p => p.id === pid);
             if (db.queues.some(q => q.patientId === pid && q.scheduleId === sid && q.status !== 'Selesai')) {
                 showToast('Peserta sudah memiliki antrean aktif pada jadwal ini.', 'warning'); return;
             }
-            const num = 'A-' + String(db.queues.length + 1).padStart(3, '0');
-            db.queues.push({ id: 'q_' + Date.now(), queueNumber: num, scheduleId: sid, patientId: pid, patientName: pt.name, category: pt.category, status: 'Menunggu', estimatedTime: '09:00 WIB' });
-            saveDB(db);
-            showToast(`Tiket antrean ${num} berhasil diterbitkan!`, 'success');
+            const nextNo = db.queues.length + 1;
+            const kodeTiket = `A-${String(nextNo).padStart(3, '0')}-${Date.now().toString().slice(-3)}`;
+
+            const { error } = await supabaseClient.from('antrean').insert([{
+                jadwal_id: Number(sid),
+                peserta_id: Number(pid),
+                nomor_antrean: nextNo,
+                kode_tiket: kodeTiket,
+                status: 'menunggu'
+            }]);
+
+            if (error) {
+                showToast('Gagal mengambil antrean di Supabase: ' + error.message, 'error');
+                return;
+            }
+            await syncFromSupabase();
+            showToast(`Tiket antrean ${kodeTiket} tersimpan di Supabase!`, 'success');
             renderCurrentPage();
         }
 
@@ -1842,29 +2075,40 @@
             `);
         }
 
-        function handleAddParticipantSubmit(e) {
+        async function handleAddParticipantSubmit(e) {
             e.preventDefault();
             const cat = document.getElementById('np-cat').value;
-            const dob = document.getElementById('np-dob').value;
+            const dob = document.getElementById('np-dob').value || '1995-05-15';
             if (cat === 'Balita' && calculateAgeMonths(dob) > 60) {
                 showToast('Usia anak maksimal 5 tahun (60 bulan).', 'error'); return;
             }
-            const pt = {
-                id: 'p_' + Date.now(), parentId: currentUser.id, category: cat,
-                name: document.getElementById('np-name').value.trim(),
-                nik: '127101' + Math.floor(1000000000 + Math.random() * 9000000000),
-                dob, gender: document.getElementById('np-gender').value,
-                gestationalAge: parseInt(document.getElementById('np-gest').value) || 16,
-                bloodType: document.getElementById('np-blood').value,
-                address: document.getElementById('np-addr').value.trim(),
-                phone: currentUser.phone || '-',
-                statusGizi: cat === 'Balita' ? 'Gizi Baik' : 'Normal'
-            };
-            db.patients.push(pt);
-            saveDB(db);
-            selectedDashPatientId = pt.id;
+            const nama = document.getElementById('np-name').value.trim();
+            const nik = ('127101' + Math.floor(1000000000 + Math.random() * 9000000000)).slice(0, 16);
+            const gender = document.getElementById('np-gender').value === 'Perempuan' || cat === 'Ibu Hamil' ? 'P' : 'L';
+            const blood = document.getElementById('np-blood').value || '-';
+            const addr = document.getElementById('np-addr').value.trim();
+
+            const { data, error } = await supabaseClient.from('peserta').insert([{
+                user_id: Number(currentUser.id) || 1,
+                posyandu_id: 1,
+                nik: nik,
+                nama_lengkap: nama,
+                kategori: cat === 'Ibu Hamil' ? 'ibu_hamil' : 'balita',
+                jenis_kelamin: gender,
+                tanggal_lahir: cat === 'Ibu Hamil' ? '1995-05-15' : dob,
+                nama_ibu_kandung: currentUser.name,
+                alamat_domisili: addr,
+                golongan_darah: ['A', 'B', 'AB', 'O', '-'].includes(blood) ? blood : '-'
+            }]).select().single();
+
+            if (error) {
+                showToast('Gagal menyimpan peserta ke Supabase: ' + error.message, 'error');
+                return;
+            }
+            await syncFromSupabase();
+            selectedDashPatientId = String(data.id);
             closeModal();
-            showToast(`${pt.name} berhasil didaftarkan!`, 'success');
+            showToast(`${nama} berhasil didaftarkan ke Supabase!`, 'success');
             renderCurrentPage();
         }
 
@@ -1980,28 +2224,55 @@
             `);
         }
 
-        function saveAdminPatient(e, id) {
+        async function saveAdminPatient(e, id) {
             e.preventDefault();
-            const d = {
-                name: document.getElementById('ap-name').value.trim(),
-                category: document.getElementById('ap-cat').value,
-                statusGizi: document.getElementById('ap-st').value,
-                nik: document.getElementById('ap-nik').value.trim(),
-                address: document.getElementById('ap-addr').value.trim()
-            };
+            const name = document.getElementById('ap-name').value.trim();
+            const cat = document.getElementById('ap-cat').value;
+            const nikInput = document.getElementById('ap-nik').value.trim();
+            const nik = (nikInput || ('127101' + Math.floor(1000000000 + Math.random() * 9000000000))).slice(0, 16);
+            const addr = document.getElementById('ap-addr').value.trim();
+
+            let res;
             if (id) {
-                const i = db.patients.findIndex(x => x.id === id);
-                if (i !== -1) db.patients[i] = { ...db.patients[i], ...d };
+                res = await supabaseClient.from('peserta').update({
+                    nama_lengkap: name,
+                    kategori: cat === 'Ibu Hamil' ? 'ibu_hamil' : 'balita',
+                    nik: nik,
+                    alamat_domisili: addr
+                }).eq('id', Number(id));
             } else {
-                db.patients.push({ id: 'p_' + Date.now(), parentId: 'u_admin', dob: '2024-06-01', gestationalAge: 20, ...d });
+                res = await supabaseClient.from('peserta').insert([{
+                    user_id: 1,
+                    posyandu_id: 1,
+                    nama_lengkap: name,
+                    kategori: cat === 'Ibu Hamil' ? 'ibu_hamil' : 'balita',
+                    jenis_kelamin: cat === 'Ibu Hamil' ? 'P' : 'L',
+                    tanggal_lahir: cat === 'Ibu Hamil' ? '1995-05-15' : '2024-06-01',
+                    nik: nik,
+                    alamat_domisili: addr
+                }]);
             }
-            saveDB(db); closeModal(); showToast('Data pasien disimpan.', 'success'); renderCurrentPage();
+
+            if (res.error) {
+                showToast('Gagal menyimpan pasien: ' + res.error.message, 'error');
+                return;
+            }
+            await syncFromSupabase();
+            closeModal();
+            showToast('Data pasien tersimpan di Supabase!', 'success');
+            renderCurrentPage();
         }
 
         function deleteAdminPatient(id) {
-            openConfirm('Hapus Pasien?', 'Data pasien akan dihapus permanen.', () => {
-                db.patients = db.patients.filter(p => p.id !== id);
-                saveDB(db); showToast('Pasien dihapus.', 'info'); renderCurrentPage();
+            openConfirm('Hapus Pasien?', 'Data pasien akan dihapus permanen dari Supabase.', async () => {
+                const { error } = await supabaseClient.from('peserta').delete().eq('id', Number(id));
+                if (error) {
+                    showToast('Gagal menghapus pasien: ' + error.message, 'error');
+                    return;
+                }
+                await syncFromSupabase();
+                showToast('Pasien berhasil dihapus dari Supabase.', 'info');
+                renderCurrentPage();
             });
         }
 
@@ -2086,34 +2357,57 @@
             `);
         }
 
-        function saveAdminArticle(e) {
+        async function saveAdminArticle(e) {
             e.preventDefault();
-            db.articles.unshift({
-                id: 'art_' + Date.now(),
-                title: document.getElementById('aa-title').value.trim(),
-                category: document.getElementById('aa-cat').value,
-                sourceName: document.getElementById('aa-src').value.trim(),
-                imageUrl: document.getElementById('aa-img').value.trim(),
-                url: document.getElementById('aa-url').value.trim(),
-                summary: document.getElementById('aa-sum').value.trim(),
-                publishedDate: new Date().toISOString().split('T')[0]
-            });
-            saveDB(db); closeModal(); showToast('Artikel ditambahkan.', 'success'); renderCurrentPage();
-        }
-
-        function deleteAdminArticle(id) {
-            db.articles = db.articles.filter(a => a.id !== id);
-            saveDB(db); showToast('Artikel dihapus.', 'info'); renderCurrentPage();
-        }
-
-        function replyComplaint(e, id) {
-            e.preventDefault();
-            const c = db.complaints.find(x => x.id === id);
-            if (c) {
-                c.status = document.getElementById(`st-${id}`).value;
-                c.reply = document.getElementById(`rp-${id}`).value.trim();
-                saveDB(db); showToast('Balasan resmi dipublikasikan ke semua Orang Tua!', 'success'); renderCurrentPage();
+            const uiCat = document.getElementById('aa-cat').value;
+            const { error } = await supabaseClient.from('artikel_edukasi').insert([{
+                judul: document.getElementById('aa-title').value.trim(),
+                kategori: ART_CAT_TO_DB[uiCat] || 'gizi_balita',
+                sumber_resmi: document.getElementById('aa-src').value.trim(),
+                gambar_url: document.getElementById('aa-img').value.trim(),
+                url_resmi: document.getElementById('aa-url').value.trim(),
+                ringkasan: document.getElementById('aa-sum').value.trim(),
+                created_by: Number(currentUser?.id) || 2
+            }]);
+            if (error) {
+                showToast('Gagal menyimpan artikel: ' + error.message, 'error');
+                return;
             }
+            await syncFromSupabase();
+            closeModal();
+            showToast('Artikel tersimpan di Supabase!', 'success');
+            renderCurrentPage();
+        }
+
+        async function deleteAdminArticle(id) {
+            const { error } = await supabaseClient.from('artikel_edukasi').delete().eq('id', Number(id));
+            if (error) {
+                showToast('Gagal menghapus artikel: ' + error.message, 'error');
+                return;
+            }
+            await syncFromSupabase();
+            showToast('Artikel dihapus dari Supabase.', 'info');
+            renderCurrentPage();
+        }
+
+        async function replyComplaint(e, id) {
+            e.preventDefault();
+            const uiStatus = document.getElementById(`st-${id}`).value;
+            const replyText = document.getElementById(`rp-${id}`).value.trim();
+            const { error } = await supabaseClient.from('pengaduan_ulasan').update({
+                status: CMP_STATUS_TO_DB[uiStatus] || 'selesai',
+                balasan_admin: replyText,
+                replied_by: Number(currentUser?.id) || 2,
+                replied_at: new Date().toISOString()
+            }).eq('id', Number(id));
+
+            if (error) {
+                showToast('Gagal menyimpan balasan: ' + error.message, 'error');
+                return;
+            }
+            await syncFromSupabase();
+            showToast('Balasan resmi tersimpan di Supabase & tampil publik!', 'success');
+            renderCurrentPage();
         }
 
         function renderAdminLaporan(container) {
@@ -2342,29 +2636,39 @@
             `;
         }
 
-        function handleKaderCheckupSubmit(e) {
+        async function handleKaderCheckupSubmit(e) {
             e.preventDefault();
             const qid = document.getElementById('chk-qid').value;
             const q = db.queues.find(x => x.id === qid);
             if (!q) return;
             const st = document.getElementById('chk-st').value;
-            db.checkups.push({
-                id: 'chk_' + Date.now(), patientId: q.patientId,
-                date: new Date().toISOString().split('T')[0],
-                weight: parseFloat(document.getElementById('chk-w').value),
-                height: parseFloat(document.getElementById('chk-h').value),
-                measureExtra: parseFloat(document.getElementById('chk-ex').value) || 0,
-                bloodPressure: '115/75',
-                immunization: document.getElementById('chk-imm').value.trim() || 'Tidak ada',
-                nutritionStatus: st,
-                notes: document.getElementById('chk-note').value.trim(),
-                kaderName: currentUser.name
-            });
-            q.status = 'Selesai';
-            const pt = db.patients.find(p => p.id === q.patientId);
-            if (pt) pt.statusGizi = st;
-            saveDB(db);
-            showToast(`Checkup ${q.patientName} tersimpan & Grafik Orang Tua terupdate!`, 'success');
+            const extraVal = parseFloat(document.getElementById('chk-ex').value) || null;
+            const isBumil = q.category === 'Ibu Hamil';
+
+            const { error: errChk } = await supabaseClient.from('riwayat_pemeriksaan').insert([{
+                peserta_id: Number(q.patientId),
+                antrean_id: Number(q.id),
+                jadwal_id: Number(q.scheduleId) || null,
+                diinput_oleh: Number(currentUser?.id) || 4,
+                tanggal_periksa: new Date().toISOString().split('T')[0],
+                berat_badan_kg: parseFloat(document.getElementById('chk-w').value),
+                tinggi_badan_cm: parseFloat(document.getElementById('chk-h').value),
+                lingkar_kepala_cm: isBumil ? null : extraVal,
+                tinggi_fundus_uteri_cm: isBumil ? extraVal : null,
+                tekanan_darah: isBumil ? '115/75' : null,
+                imunisasi_diberikan: document.getElementById('chk-imm').value.trim() || 'Tidak ada',
+                status_gizi: GIZI_TO_DB[st] || 'gizi_baik',
+                catatan_petugas: document.getElementById('chk-note').value.trim()
+            }]);
+
+            if (errChk) {
+                showToast('Gagal menyimpan checkup: ' + errChk.message, 'error');
+                return;
+            }
+
+            await supabaseClient.from('antrean').update({ status: 'selesai' }).eq('id', Number(q.id));
+            await syncFromSupabase();
+            showToast(`Checkup ${q.patientName} tersimpan di Supabase & Grafik terupdate!`, 'success');
             renderCurrentPage();
         }
 
@@ -2408,24 +2712,39 @@
             `);
         }
 
-        function saveKaderSchedule(e) {
+        async function saveKaderSchedule(e) {
             e.preventDefault();
-            db.schedules.push({
-                id: 'sch_' + Date.now(),
-                date: document.getElementById('ks-date').value,
-                time: document.getElementById('ks-time').value.trim(),
-                posyanduName: document.getElementById('ks-name').value.trim(),
-                kaderName: currentUser.name,
-                nakesName: document.getElementById('ks-nakes').value.trim(),
-                serviceType: 'Penimbangan Balita, Imunisasi & Ibu Hamil',
-                location: document.getElementById('ks-loc').value.trim()
-            });
-            saveDB(db); closeModal(); showToast('Jadwal ditambahkan & disinkronkan!', 'success'); renderCurrentPage();
+            const times = parseTimeRange(document.getElementById('ks-time').value.trim());
+            const { error } = await supabaseClient.from('jadwal_posyandu').insert([{
+                posyandu_id: 1,
+                judul_kegiatan: 'Penimbangan Balita, Imunisasi & Ibu Hamil',
+                tanggal: document.getElementById('ks-date').value,
+                jam_mulai: times.start,
+                jam_selesai: times.end,
+                nama_kader_nakes: `${document.getElementById('ks-nakes').value.trim()} & ${currentUser.name}`,
+                lokasi: document.getElementById('ks-loc').value.trim(),
+                status: 'terjadwal',
+                created_by: Number(currentUser?.id) || 4
+            }]);
+            if (error) {
+                showToast('Gagal menyimpan jadwal: ' + error.message, 'error');
+                return;
+            }
+            await syncFromSupabase();
+            closeModal();
+            showToast('Jadwal tersimpan di Supabase!', 'success');
+            renderCurrentPage();
         }
 
-        function deleteKaderSchedule(id) {
-            db.schedules = db.schedules.filter(s => s.id !== id);
-            saveDB(db); showToast('Jadwal dihapus.', 'info'); renderCurrentPage();
+        async function deleteKaderSchedule(id) {
+            const { error } = await supabaseClient.from('jadwal_posyandu').delete().eq('id', Number(id));
+            if (error) {
+                showToast('Gagal menghapus jadwal: ' + error.message, 'error');
+                return;
+            }
+            await syncFromSupabase();
+            showToast('Jadwal dihapus dari Supabase.', 'info');
+            renderCurrentPage();
         }
 
         function exportCSV(rows, filename) {
@@ -2438,12 +2757,16 @@
             showToast(`File ${filename} berhasil diunduh.`, 'success');
         }
 
-        // Inisialisasi
-        window.addEventListener('DOMContentLoaded', () => {
+        // Inisialisasi & Sinkronisasi Awal Supabase
+        window.addEventListener('DOMContentLoaded', async () => {
             mountLogos();
             renderAuthRoleSelector();
             renderAuthForm();
             lucide.createIcons();
+            const ok = await syncFromSupabase();
+            if (ok) {
+                showToast('Terhubung ke Database Supabase!', 'info');
+            }
         });
     </script>
 </body>
